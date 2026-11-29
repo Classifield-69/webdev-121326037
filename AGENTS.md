@@ -48,6 +48,17 @@ that talks to the database directly is a second, unguarded way into your data: n
 - The coverage gate runs in CI: 100% of the service layer, 80% overall.
 - A test is evidence. Changing a test so the code passes destroys the evidence.
 
+## Работен процес
+- В началото на всяка задача прочети `docs/REQUIREMENTS.md`, за да знаеш докъде сме.
+- След всяка завършена задача обнови статуса в `docs/REQUIREMENTS.md` и попълни колоните „Къде“ и „Проверка“.
+- Отбелязвай `[x]` само ако изискването е проверено (тест или ръчна проверка), а не само написано.
+- Добави запис в `AGENT_LOG.md` по шаблона в коментара на файла (най-новият най-отдолу):
+  `## YYYY-MM-DD · <кратко заглавие>` с редове `- Goal:`, `- Delegated:`, `- Checkpoints:`, `- Went wrong:`, `- Changed by hand:`.
+  Пиши честно какво се е объркало.
+- В края на сесията потребителят дава данните от `/usage` (токени, време). Запиши ги като един ред в `USAGE.md`:
+  `| YYYY-MM-DD | Claude Code | <input tokens> | <output tokens> | | <list-price cost> |`.
+  Никога не измисляй и не оценявай числата сам. Ако липсват данни, включително цената, питай потребителя.
+
 ## Always ask before
 - deleting files or folders
 - editing a migration that has already run
