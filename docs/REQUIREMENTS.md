@@ -45,8 +45,8 @@
 | 2 | Поне 3 обекта и поне 1 връзка много-към-много (User, Club, Event; членство, участие) | [x] | `migrations/001–004`, `src/data/`, `src/routes/clubs.js`, `src/routes/events.js` | `test/data/schema-*.test.js`; членство: `test/services/clubService.test.js`; участие: AC-6…11 |
 | 3 | REST API между интерфейса и сървъра | [~] | `src/app.js`, `src/middleware/`, `src/routes/auth.js` | `test/app.test.js` (JSON 404/400/413); `test/routes/auth.test.js` (`/api/auth/*`, 415 без JSON); `/api/events`, `/api/clubs`, `/api/me/registrations`: `test/routes/events.test.js`, `clubs.test.js`, `registrations.test.js`; остават `POST /api/events/draft` (C3) и интерфейсът, който ги ползва (D) |
 | 4 | Всяка промяна на схемата е номерирана миграция | [x] | `migrations/`, `src/data/migrate.js`, `scripts/migrate.js` | `test/data/migrate.test.js` (ред, идемпотентност, rollback, checksum, имена) |
-| 5 | Разгърнато на публичен адрес, работи на деня на защитата | [ ] | | |
-| 6 | Никаква тайна (API ключ, client secret, парола) в repo-то | [~] | `src/config.js`, `scripts/migrate.js`, `.gitignore` | DATABASE_URL само от средата; `test/config.test.js`, `test/server.test.js` (стойността на DATABASE_URL не изтича); търсене в историята — Фаза 9 |
+| 5 | Разгърнато на публичен адрес, работи на деня на защитата | [x] | `Dockerfile`, `.dockerignore`, `course.json` (`liveUrl` = https://webdev-121326037.onrender.com); Render Free (Docker, Frankfurt, Auto-Deploy след зелен CI), Neon клон `production` | `node checks/ex4.mjs` (2026-11-30): `/health` → 200, страница с `<title>Клубни събития</title>`, https; логът в Render: миграции → seed → „Слуша на…“ (по думите на автора); локално `docker run` срещу Neon `dev`: старт, вход до базата (401), SIGTERM → код 0, недостъпна база → код 1. Повторна проверка в деня на защитата — Фаза E |
+| 6 | Никаква тайна (API ключ, client secret, парола) в repo-то | [~] | `src/config.js`, `scripts/migrate.js`, `.gitignore`, `.dockerignore` (allowlist — `.env` не влиза в образа) | DATABASE_URL само от средата (в Render — Environment); `test/config.test.js`, `test/server.test.js` (стойностите на DATABASE_URL и GOOGLE_* не попадат в съобщенията); `git ls-files` и `git log --all -- .env` — `.env` никога не е бил в git; `checks/ex4.mjs` „no .env is committed“ минава в чисто копие (локално пада, защото гледа диска); gitleaks в историята — B4 |
 
 ## Вход и права
 | # | Изискване | Статус | Къде | Проверка |
@@ -87,13 +87,13 @@
 ## Документи
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 27 | SPEC.md и AGENTS.md в корена на repo-то, актуални | [~] | `AGENTS.md` (Commands, Conventions, Layers) | ръчно; SPEC.md има празни секции (Model, MCP tools таблица, Traceability) |
+| 27 | SPEC.md и AGENTS.md в корена на repo-то, актуални | [~] | `SPEC.md` (Project option, The model feature, MCP tools, Spec vs result — попълнени 2026-11-30), `AGENTS.md` (Commands вкл. Docker и разгръщане, Conventions, Layers) | `node checks/ex2.mjs` → 32/32, изход 0; остават: „The model feature“ и „The MCP server“ в AGENTS.md (C), Traceability за AC-5, 13–15, 17 |
 
 ## Тестове
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
 | 28 | Всеки критерий за приемане в SPEC.md има номер (AC-N); тестът го съдържа в заглавието си | [~] | `SPEC.md` (AC-1…18) | Traceability в SPEC.md има ред за всеки AC; с тестове са AC-1, AC-3, AC-4 (A2), AC-2, AC-12, AC-18 (A3), AC-6…AC-11 (A4; AC-8 с реален Postgres в `npm run test:pg`) и AC-16; остават AC-5 (B2), AC-13/14 (C4), AC-15/17 (D) |
-| 29 | ≥ 80% покритие (вкл. разклонения), измерено с една команда | [x] | `package.json` (`coverage`, `coverage:services`, `coverage:all`), `test/services/all-loaded.test.js` | `npm run coverage` → изход 0 (след A4: src/ 99.51% редове, 99.10% разклонения; services 100/100/100); `test/package-scripts.test.js` пази праговете; ръчно: сервиз без тестове и непокрит клон → изход 1. CI го пуска (`npm run coverage`) — потвърждава се след push |
+| 29 | ≥ 80% покритие (вкл. разклонения), измерено с една команда | [x] | `package.json` (`coverage`, `coverage:services`, `coverage:all`), `test/services/all-loaded.test.js` | `npm run coverage` → изход 0 (след B1: src/ 99.53% редове, 99.14% разклонения; services 100/100/100); `test/package-scripts.test.js` пази праговете; ръчно: сервиз без тестове и непокрит клон → изход 1. CI job `coverage` — зелен след push на B1 (по думите на автора, 2026-11-30); червен гейт в CI — B3 |
 
 ## Защита
 | # | Изискване | Статус | Къде | Проверка |
