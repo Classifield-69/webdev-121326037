@@ -8,7 +8,7 @@
 <!-- One line: lab booking, study groups, club events, or the own project the lecturer approved. -->
 
 ## Goals
-- Организаторът на клуб създава, редактира и изтрива събития с ограничен капацитет.
+- Организаторът на клуб създава и редактира събития с ограничен капацитет.
 - Членът вижда предстоящите събития с броя свободни места.
 - Членът се записва и отписва с едно действие; пълно, започнало или вече записано събитие отказва записване с четимо изречение, и правилото важи еднакво за HTTP и MCP.
 - Организаторът превръща едноредово описание в чернова (заглавие, резюме, тагове) чрез Claude, преглежда я и чак тогава записва; без модела приложението работи с детерминистична чернова.
@@ -20,6 +20,7 @@
 - Няма качване на изображения и разпознаване на плакати.
 - Няма администраторска роля, вход с други доставчици освен Google, възстановяване на парола по имейл.
 - Без превод, само на български език.
+- Организаторът не изтрива събития; няма DELETE за събитие нито в REST, нито в MCP.
 ## Constraints
 - Стек: Node.js 22, Express 5, PostgreSQL (Neon, Frankfurt), драйвер pg; без ORM — SQL живее само в src/data/.
 - Базата работи на Neon сървър.
@@ -89,13 +90,14 @@
 
 ### Slice 4: Организаторът управлява събития
 - [AC-12] Организатор на клуб създава събитие (заглавие, резюме, описание, тагове, начало, място, капацитет 1–1000) → 201 и ред в events с club_id и created_by.
+- [AC-18] Организатор на клуба на събитието го редактира (PATCH /api/events/:id: заглавие, резюме, описание, тагове, начало, място, капацитет 1–1000) → 200 и редът в events е променен. Член или организатор на друг клуб → 403 „Само организатор на клуба може да редактира събитието.“ и редът не се променя. Капацитет под броя на записаните → 409 „Капацитетът не може да е по-малък от броя на записаните.“
 
 ### Slice 5: MCP server
 - [AC-13] MCP register за пълно събитие връща isError: true със същото изречение като HTTP 409 „Събитието е пълно.“
 - [AC-14] MCP сървърът действа като потребителя на MCP_TOKEN (обикновен ред в sessions): my_registrations връща само неговите записвания, а липсващ, невалиден или изтекъл токен дава isError: true „Невалиден MCP токен.“; в схемата няма администраторска роля.
 
-### Slice 5: Interface
-- [AC-15] Цветовете, отстоянията, шрифтовете и радиусите в public/css/
+### Slice 6: Interface
+- [AC-15] Цветовете, отстоянията, шрифтовете и радиусите в public/css/ идват само от CSS променливи, дефинирани в public/css/tokens.css (светла и тъмна тема); тест проверява, че нито един друг CSS файл не съдържа литерален цвят (#hex, rgb(), hsl()), font-family, или стойност на margin/padding/gap/border-radius, различна от var(--…) или 0.
 - [AC-16] При ширина 380, 768 и 1280 px нито един екран няма хоризонтално превъртане (проверено в DevTools, записано в docs/UI.md); тест проверява, че всяка страница има viewport meta, lang="bg" и смислен <title>.
 - [AC-17] Показва се всяка грешка на екрана.
 
@@ -104,7 +106,24 @@
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
+| AC-1 | `test/services/authService.test.js` „AC-1 регистрация с парола от 10 знака…“, „AC-1 парола от 9 знака…“; `test/routes/auth.test.js` „AC-1 POST /api/auth/register…“ |
+| AC-2 | `test/services/eventService.test.js` „AC-2 listUpcoming връща само бъдещите…“, „AC-2 без филтър…“, „AC-2 limit…“, „AC-2 невалиден клуб или limit…“; `test/routes/events.test.js` „AC-2 GET /api/events…“, „AC-2 GET /api/events?limit=1…“ (екранът /events.html — D) |
+| AC-3 | `test/services/authService.test.js` „AC-3 регистрация със съществуващ локален имейл…“, „AC-3 имейл на акаунт само от Google…“, „AC-3 надпревара…“; `test/routes/auth.test.js` „AC-3 POST /api/auth/register със зает имейл…“ |
+| AC-4 | `test/services/authService.test.js` „AC-4 изход трие реда от sessions…“; `test/routes/auth.test.js` „AC-4 POST /api/auth/logout…“ |
+| AC-5 | — (B2) |
+| AC-6 | `test/services/registrationService.test.js` „AC-6 член се записва…“, „AC-6 организаторът на клуба също…“; `test/routes/registrations.test.js` „AC-6 POST /api/events/:id/registrations…“, „AC-6 POST без тяло…“ (без презареждане — D) |
+| AC-7 | `test/services/registrationService.test.js` „AC-7 записване за пълно събитие…“; `test/routes/registrations.test.js` „AC-7 пълно събитие -> 409…“ |
+| AC-8 | `test/services/registrationService.pg.test.js` „AC-8 две едновременни заявки за последното място (реален Postgres…)“ — `npm run test:pg`, в `npm test` е skip; `test/services/registrationService.test.js` „AC-8 повторно записване…“, „AC-8 вече записан за пълно…“, „AC-8 последното място…“, „AC-8 ако проверката е изпреварена… (23505)“; `test/routes/registrations.test.js` „AC-8 повторно записване -> 409…“ |
+| AC-9 | `test/services/registrationService.test.js` „AC-9 записване за започнало събитие…“; `test/routes/registrations.test.js` „AC-9 започнало събитие -> 409…“ |
+| AC-10 | `test/services/registrationService.test.js` „AC-10 записване за събитие на клуб…“, „AC-10 членството се проверява преди…“; `test/routes/registrations.test.js` „AC-10 клуб, на който не си член -> 403…“ |
+| AC-11 | `test/services/registrationService.test.js` „AC-11 отписване -> редът изчезва…“, „AC-11 отписване без записване…“, „AC-11 отписване от започнало…“; `test/routes/registrations.test.js` „AC-11 DELETE …/registrations/me -> 204…“, „AC-11 отписване без записване -> 404…“ |
+| AC-12 | `test/services/eventService.test.js` „AC-12 организатор създава събитие…“, „AC-12 описание и тагове не са задължителни…“, „AC-12 член на клуба, чужд потребител…“, „AC-12 липсващ клуб…“, „AC-12 невалидни полета…“, „AC-12 таговете се приемат…“; `test/routes/events.test.js` „AC-12 POST /api/events от организатор…“, „AC-12 POST /api/events: член -> 403…“ |
+| AC-18 | `test/services/eventService.test.js` „AC-18 организатор редактира всички полета…“, „AC-18 частична редакция…“, „AC-18 член или организатор на друг клуб…“, „AC-18 капацитет под броя…“, „AC-18 редакция: липсващо събитие…“, „AC-18 започнало събитие…“; `test/routes/events.test.js` „AC-18 PATCH /api/events/:id…“ |
+| AC-13 | — (C4) |
+| AC-14 | — (C4) |
+| AC-15 | — (D) |
+| AC-16 | `test/public-pages.test.js` „AC-16 всяка страница в public/ има viewport meta, lang=…“ |
+| AC-17 | — (D) |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

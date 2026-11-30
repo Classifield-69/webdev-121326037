@@ -8,8 +8,13 @@
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
+    "test:pg": "node --env-file-if-exists=.env --test test/services/registrationService.pg.test.js",
+    "coverage": "npm run coverage:services && npm run coverage:all",
+    "coverage:services": "node --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 \"test/**/*.test.js\"",
+    "coverage:all": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=80 --test-coverage-branches=80 \"test/**/*.test.js\"",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "make-organizer": "node --env-file-if-exists=.env scripts/make-organizer.js",
     "mcp": "node mcp-server/server.js",
     "start": "node --env-file-if-exists=.env src/server.js"
   },

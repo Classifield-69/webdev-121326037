@@ -11,10 +11,12 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 <!-- How to install, run, test. Keep these exact and working. -->
 - Install: `npm install`
 - Run: `npm start` (http://localhost:3000; чете .env; без DATABASE_URL спира с код 1 и назовава променливата)
-- Test: `npm test` (PGlite в паметта, без DATABASE_URL и мрежа)
+- Test: `npm test` (PGlite в паметта, без DATABASE_URL и мрежа; тестът за AC-8 с реален Postgres е skip)
+- Test срещу Postgres: `npm run test:pg` (AC-8 с отделни `pg` връзки; чете `TEST_DATABASE_URL` от .env — Neon клон `test`; отказва, ако е равен на DATABASE_URL)
+- Организатор: `npm run make-organizer -- <имейл> "<име на клуб>"` (потребителят трябва да е регистриран; DATABASE_URL от .env)
 - Migrate: `npm run migrate` (чете DATABASE_URL от .env или от средата)
 - Seed: `npm run seed` (след migrate; само клубове и тагове, идемпотентен)
-- Coverage: 
+- Coverage: `npm run coverage` (= `coverage:services` 100% редове/функции/разклонения за `src/services/**` и `coverage:all` ≥ 80% редове/разклонения за `src/**`; пада с код 1 под прага)
 - MCP server: 
 
 ## Conventions
@@ -22,6 +24,9 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - `src/config.js` е единственото място, откъдето приложението чете `process.env`. Отделните скриптове в `scripts/` четат `DATABASE_URL` сами.
 - `src/app.js` сглобява приложението без `listen`; `src/server.js` го стартира и спира при SIGTERM/SIGINT.
 - Грешка към клиента: `{ "error": "<изречение на български>" }` без stack trace (`src/middleware/errors.js`). Детайлът на 500 отива само в лога на сървъра.
+- Сервизът отказва с `ServiceError` от `src/services/errors.js` (`validation`, `unauthorized`, `forbidden`, `notFound`, `conflict` + изречение) и не знае за HTTP статуси. Видът става статус (400/401/403/404/409) само в `src/middleware/errors.js`; MCP показва същото изречение с `isError: true`.
+- Сесия: бисквитка `sid` (HttpOnly, SameSite=Lax, Path=/, Secure в продукция); в `sessions` е само SHA-256 на токена. `loadUser` закача `req.user` (или `null`) за всяко `/api`; `requireUser` дава 401; 403 идва само от сервизите. POST/PUT/PATCH под `/api` изискват `Content-Type: application/json` (иначе 415).
+- Покритието на Node брои само заредени файлове; `test/services/all-loaded.test.js` зарежда всеки файл от `src/services/`, за да не мине сервиз без тестове през гейта.
 - Тестовете в `test/` следват структурата на `src/`. HTTP тестовете ползват вградения `fetch` срещу `app.listen(0)`; базата в тестовете е PGlite (`test/helpers/testDb.js`).
 - Всяка страница в `public/` има `lang="bg"`, viewport meta и `<title>` (тестът за AC-16 го проверява).
 
@@ -36,9 +41,10 @@ A route handler reads the request and turns a result into a status code. A servi
 rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL. An MCP tool
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
-- HTTP: `src/app.js`, `src/middleware/`, `src/routes/` (Фаза 3)
-- Services: `src/services/` (Фаза 3)
-- Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`)
+- HTTP: `src/app.js`, `src/middleware/` (`errors.js`, `session.js`, `requireJson.js`), `src/routes/` (`auth.js`, `clubs.js`, `events.js` — събития и записвания, `me.js`, `params.js` — низ → число без отказ)
+- Services: `src/services/` (`errors.js`, `validate.js` — `isId`/`requireUser`, `passwords.js`, `authService.js`, `clubService.js`, `eventService.js`, `registrationService.js`); всеки сервиз се прави с `createXService(db)` в `src/app.js`; правилата с време получават `now` отвън
+- Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`, `users.js`, `sessions.js`, `clubs.js`, `memberships.js`, `events.js`, `tags.js`, `registrations.js`); `free_seats` се смята в SQL в `events.js`, `events.lockById` (`FOR UPDATE`) е общото заключване за записване и смяна на капацитета
+- Тестови помощници: `test/helpers/` (`testDb.js`, `fixtures.js` — данни направо със SQL, `http.js` — app на порт 0 + fetch с `sid`)
 - База: PostgreSQL (Neon); схемата е в `migrations/`
 - MCP: `mcp-server/` (`tools.js` — Фаза 6)
 

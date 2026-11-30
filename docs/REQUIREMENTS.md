@@ -23,11 +23,11 @@
 ### Чеклист на темата
 | Изискване на темата | Статус | Къде | Проверка |
 |---|---|---|---|
-| Роли организатор / член с правилни права | [~] | `migrations/002_clubs_memberships.sql` | схема: role ∈ {organizer, member}; права — Фаза 3 |
-| Събития с ограничен брой места | [~] | `migrations/003_tags_events.sql` | схема: `schema-clubs-events.test.js` (capacity 1–1000); правилото „пълно“ — Фаза 3 |
-| Записване и отписване от събитие | [ ] | | |
-| Пълно събитие отказва записване (с четимо съобщение) | [ ] | | |
-| Registrations като много-към-много users ↔ events | [~] | `migrations/004_registrations.sql` | схема: PK (user_id, event_id); сервиз — Фаза 3 |
+| Роли организатор / член с правилни права | [x] | `migrations/002_clubs_memberships.sql`, `src/services/eventService.js`, `src/services/registrationService.js`, `src/services/clubService.js`, `scripts/make-organizer.js` | AC-12 и AC-18 (само организатор създава/редактира, 403 за член и за организатор на друг клуб), AC-10 (само член се записва); `test/data/memberships.test.js` (make-organizer); мутации: махната проверка за роля → тестовете падат |
+| Събития с ограничен брой места | [x] | `migrations/003_tags_events.sql`, `src/services/eventService.js`, `src/services/registrationService.js` | capacity 1–1000 (AC-12, `schema-clubs-events.test.js`); капацитет под записаните → 409 (AC-18); пълно → 409 (AC-7); AC-8 с две `pg` връзки срещу Neon `test` (`npm run test:pg`) |
+| Записване и отписване от събитие | [~] | `src/services/registrationService.js`, `src/routes/events.js`, `src/routes/me.js` | API: AC-6, AC-11 в `test/services/registrationService.test.js` и `test/routes/registrations.test.js`; бутоните в UI — D |
+| Пълно събитие отказва записване (с четимо съобщение) | [x] | `src/services/registrationService.js` | AC-7: 409 „Събитието е пълно.“ без нов ред; AC-8 при надпревара (`npm run test:pg`); показване в UI — D (AC-17) |
+| Registrations като много-към-много users ↔ events | [x] | `migrations/004_registrations.sql`, `src/data/registrations.js`, `src/services/registrationService.js` | PK (user_id, event_id); AC-6/8/11; 23505 → 409 „Вече си записан…“ |
 | Функция с модел (плакат или текст) по описанието горе | [ ] | | |
 | MCP: upcoming_events, my_registrations, register, cancel_registration, read_poster | [ ] | | |
 
@@ -42,8 +42,8 @@
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
 | 1 | Сървър, интерфейс и релационна БД в едно публично GitHub repo | [~] | `src/server.js`, `src/app.js`, `public/`, `migrations/` | `test/app.test.js`, `test/server.test.js`; публичното repo — Фаза 9 |
-| 2 | Поне 3 обекта и поне 1 връзка много-към-много (User, Club, Event; членство, участие) | [~] | `migrations/001–004` | `test/data/schema-*.test.js`; REST — Фаза 3 |
-| 3 | REST API между интерфейса и сървъра | [~] | `src/app.js`, `src/middleware/errors.js` | `test/app.test.js` (JSON 404/400/413); маршрутите — Фаза 3 |
+| 2 | Поне 3 обекта и поне 1 връзка много-към-много (User, Club, Event; членство, участие) | [x] | `migrations/001–004`, `src/data/`, `src/routes/clubs.js`, `src/routes/events.js` | `test/data/schema-*.test.js`; членство: `test/services/clubService.test.js`; участие: AC-6…11 |
+| 3 | REST API между интерфейса и сървъра | [~] | `src/app.js`, `src/middleware/`, `src/routes/auth.js` | `test/app.test.js` (JSON 404/400/413); `test/routes/auth.test.js` (`/api/auth/*`, 415 без JSON); `/api/events`, `/api/clubs`, `/api/me/registrations`: `test/routes/events.test.js`, `clubs.test.js`, `registrations.test.js`; остават `POST /api/events/draft` (C3) и интерфейсът, който ги ползва (D) |
 | 4 | Всяка промяна на схемата е номерирана миграция | [x] | `migrations/`, `src/data/migrate.js`, `scripts/migrate.js` | `test/data/migrate.test.js` (ред, идемпотентност, rollback, checksum, имена) |
 | 5 | Разгърнато на публичен адрес, работи на деня на защитата | [ ] | | |
 | 6 | Никаква тайна (API ключ, client secret, парола) в repo-то | [~] | `src/config.js`, `scripts/migrate.js`, `.gitignore` | DATABASE_URL само от средата; `test/config.test.js`, `test/server.test.js` (стойността на DATABASE_URL не изтича); търсене в историята — Фаза 9 |
@@ -51,10 +51,10 @@
 ## Вход и права
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 7 | Локален вход с имейл и парола; паролата е хеширана | [ ] | | |
+| 7 | Локален вход с имейл и парола; паролата е хеширана | [x] | `src/services/authService.js`, `src/services/passwords.js`, `src/routes/auth.js`, `src/data/users.js`, `src/data/sessions.js` | AC-1 в `test/services/authService.test.js` и `test/routes/auth.test.js` (scrypt хеш, паролата не е в нито една таблица); `test/services/passwords.test.js` |
 | 8 | Вход през поне един социален доставчик (Google/GitHub/др.) | [ ] | | |
-| 9 | Двата входа водят до една сесия; един човек = един акаунт; свързване по имейл само при потвърден адрес от доставчика | [ ] | | |
-| 10 | Потребителят променя/трие само своите данни; проверката е в сервизния слой, не в route handler-а | [ ] | | |
+| 9 | Двата входа водят до една сесия; един човек = един акаунт; свързване по имейл само при потвърден адрес от доставчика | [~] | `src/services/authService.js` | един акаунт на имейл: AC-3 (и за акаунт само от Google); Google вход и свързване — B2 |
+| 10 | Потребителят променя/трие само своите данни; проверката е в сервизния слой, не в route handler-а | [x] | `src/middleware/session.js` (само 401), `src/services/eventService.js`, `src/services/registrationService.js` | изходът трие само собствената сесия (AC-4); редакция само от организатор на клуба — 403 от сервиза (AC-18), създаване (AC-12); отписване само на себе си (`/registrations/me`, AC-11); route-овете нямат проверки за права |
 
 ## Функция с модел
 | # | Изискване | Статус | Къде | Проверка |
@@ -92,8 +92,8 @@
 ## Тестове
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 28 | Всеки критерий за приемане в SPEC.md има номер (AC-N); тестът го съдържа в заглавието си | [ ] | | |
-| 29 | ≥ 80% покритие (вкл. разклонения), измерено с една команда | [ ] | | |
+| 28 | Всеки критерий за приемане в SPEC.md има номер (AC-N); тестът го съдържа в заглавието си | [~] | `SPEC.md` (AC-1…18) | Traceability в SPEC.md има ред за всеки AC; с тестове са AC-1, AC-3, AC-4 (A2), AC-2, AC-12, AC-18 (A3), AC-6…AC-11 (A4; AC-8 с реален Postgres в `npm run test:pg`) и AC-16; остават AC-5 (B2), AC-13/14 (C4), AC-15/17 (D) |
+| 29 | ≥ 80% покритие (вкл. разклонения), измерено с една команда | [x] | `package.json` (`coverage`, `coverage:services`, `coverage:all`), `test/services/all-loaded.test.js` | `npm run coverage` → изход 0 (след A4: src/ 99.51% редове, 99.10% разклонения; services 100/100/100); `test/package-scripts.test.js` пази праговете; ръчно: сервиз без тестове и непокрит клон → изход 1. CI го пуска (`npm run coverage`) — потвърждава се след push |
 
 ## Защита
 | # | Изискване | Статус | Къде | Проверка |

@@ -34,6 +34,36 @@ test('друга 4xx грешка от Express -> същият статус и �
   assert.deepEqual(await res.json(), { error: 'Невалидна заявка.' });
 });
 
+test('ServiceError -> статус според вида и същото изречение в {"error"}', async (t) => {
+  const svc = require('../../src/services/errors');
+  const cases = [
+    [svc.validation('Невалиден капацитет.'), 400],
+    [svc.unauthorized('Влез в профила си.'), 401],
+    [svc.forbidden('Присъедини се към клуба, за да се запишеш.'), 403],
+    [svc.notFound('Няма такова събитие.'), 404],
+    [svc.conflict('Събитието е пълно.'), 409],
+  ];
+  const app = express();
+  app.get('/svc/:i', (req) => { throw cases[Number(req.params.i)][0]; });
+  app.use(errorHandler);
+  const base = await serve(app, t);
+  for (const [i, [err, status]] of cases.entries()) {
+    const res = await fetch(`${base}/svc/${i}`);
+    assert.equal(res.status, status, err.kind);
+    assert.deepEqual(await res.json(), { error: err.message });
+  }
+});
+
+test('ServiceError не се пише в лога: това е очакван отказ, не авария', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const { conflict } = require('../../src/services/errors');
+  const app = express();
+  app.get('/full', () => { throw conflict('Събитието е пълно.'); });
+  app.use(errorHandler);
+  await fetch(`${await serve(app, t)}/full`);
+  assert.equal(logged.mock.callCount(), 0);
+});
+
 test('notFound -> 404 {"error":"Няма такъв адрес."}', async (t) => {
   const app = express();
   app.use(notFound);
