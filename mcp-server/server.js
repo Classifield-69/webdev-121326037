@@ -11,7 +11,7 @@
 //
 // Настройки (environment variables, никога в repo-то):
 //   APP_URL            адрес на приложението, по подразбиране http://localhost:3000
-//   MCP_SESSION_TOKEN  сесиен токен на ОБИКНОВЕН потребител (участник)
+//   MCP_TOKEN          сесиен токен на ОБИКНОВЕН потребител (участник)
 //   MCP_TIMEOUT_MS     таймаут на заявка към приложението, по подразбиране 8000
 //
 // Правило: stdout е само за JSON-RPC отговори. Всичко останало отива в stderr.
@@ -27,19 +27,28 @@ const readline = require('readline');
 // ---------------------------------------------------------------------------
 
 const SERVER_INFO = { name: 'club-events', version: '0.2.0' };
+// Версиите на MCP, които сървърът поддържа. Първата е най-новата.
+// Частта, която ползваме (initialize, tools/list, tools/call с text и isError), е еднаква в трите.
+const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const APP_URL = (process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const SESSION_TOKEN = process.env.MCP_SESSION_TOKEN || '';
-const TIMEOUT_MS = Number(process.env.MCP_TIMEOUT_MS) || 8000;
+const SESSION_TOKEN = process.env.MCP_TOKEN || '';
+// Само цяло положително число; всичко друго (празно, -5, "abc") → 8000 ms.
+const rawTimeout = Number(process.env.MCP_TIMEOUT_MS);
+const TIMEOUT_MS = Number.isInteger(rawTimeout) && rawTimeout > 0 ? rawTimeout : 8000;
 
 // ---------------------------------------------------------------------------
 // Локални данни (Упражнение 1): зареждат се веднъж при старта
 // ---------------------------------------------------------------------------
 
-let lectures = [];
+// Файлът е част от repo-то. Ако липсва или е счупен, спираме веднага с ясна причина,
+// вместо да работим с празен списък и да отговаряме „няма такава лекция“ за всяка.
+let lectures;
 try {
   lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
+  if (!Array.isArray(lectures) || lectures.length === 0) throw new Error('очаквах непразен масив');
 } catch (err) {
   console.error(`[mcp] Не мога да прочета lectures.json: ${err.message}`);
+  process.exit(1);
 }
 
 function topicsText(lecture) {
@@ -59,7 +68,12 @@ const tools = [
     inputSchema: {
       type: 'object',
       properties: {
-        number: { type: 'integer', description: 'Lecture number, 1 to 12' },
+        number: {
+          type: 'integer',
+          minimum: 1,
+          maximum: lectures.length,
+          description: `Lecture number, 1 to ${lectures.length}`,
+        },
       },
       required: ['number'],
     },
@@ -160,9 +174,12 @@ function send(reply) {
 // Грешка, която инструментът връща като isError: true (а не протоколна грешка).
 class ToolError extends Error {}
 
+// Най-голямото число в колона integer в Postgres. По-голямо id не може да съществува.
+const MAX_DB_INT = 2147483647;
+
 function requirePositiveInt(value, name) {
-  if (!Number.isInteger(value) || value < 1) {
-    throw new ToolError(`Полето ${name} трябва да е цяло положително число (получено: ${JSON.stringify(value)}).`);
+  if (!Number.isInteger(value) || value < 1 || value > MAX_DB_INT) {
+    throw new ToolError(`Полето ${name} трябва да е цяло число от 1 до ${MAX_DB_INT} (получено: ${JSON.stringify(value)}).`);
   }
   return value;
 }
@@ -193,7 +210,7 @@ function formatEvent(e) {
 async function api(method, route, body) {
   if (!SESSION_TOKEN) {
     throw new ToolError(
-      'Липсва MCP_SESSION_TOKEN. Влез в приложението като обикновен потребител, вземи сесиен токен ' +
+      'Липсва MCP_TOKEN. Влез в приложението като обикновен потребител, вземи сесиен токен ' +
       'и го задай като environment variable на MCP сървъра.'
     );
   }
@@ -225,7 +242,7 @@ async function api(method, route, body) {
     const serverMsg = data && (data.error || data.message);
     const fallback = {
       400: 'Невалидни данни.',
-      401: 'Сесията е невалидна или изтекла. Вземи нов MCP_SESSION_TOKEN.',
+      401: 'Сесията е невалидна или изтекла. Вземи нов MCP_TOKEN.',
       403: 'Нямаш права за това действие.',
       404: 'Не е намерено.',
       409: 'Действието е в конфликт с текущото състояние.',
@@ -244,7 +261,7 @@ const handlers = {
   async find_lecture(args) {
     const lecture = lectures.find((l) => l.number === args.number);
     if (!lecture) {
-      throw new ToolError(`No lecture with number ${JSON.stringify(args.number)}. Lectures are numbered 1 to ${lectures.length || 12}.`);
+      throw new ToolError(`No lecture with number ${JSON.stringify(args.number)}. Lectures are numbered 1 to ${lectures.length}.`);
     }
     return `Lecture ${lecture.number}: ${lecture.title}\nTopics: ${topicsText(lecture)}`;
   },
@@ -285,7 +302,7 @@ const handlers = {
 
   async cancel_registration(args) {
     const id = requirePositiveInt(args.event_id, 'event_id');
-    await api('DELETE', `/api/events/${id}/registrations`);
+    await api('DELETE', `/api/events/${id}/registrations/me`);
     return `Записването ти за събитие #${id} е отменено.`;
   },
 
@@ -314,12 +331,23 @@ const handlers = {
 // JSON-RPC диспечер
 // ---------------------------------------------------------------------------
 
+// Заявка = има id (число или низ). Без id или с id: null е известие и не получава отговор.
+// (В MCP id никога не е null, затова такова съобщение не заслужава отговор.)
+function isRequestMessage(msg) {
+  return Boolean(msg) && msg.id !== undefined && msg.id !== null;
+}
+
 async function handle(msg) {
-  const isRequest = msg && msg.id !== undefined && msg.id !== null;
+  const isRequest = isRequestMessage(msg);
 
   if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return isRequest ? errorReply(msg.id, -32600, 'Invalid request') : null;
   }
+
+  // Известие (без id) никога не получава отговор, каквото и да е методът,
+  // включително notifications/initialized след initialize.
+  // Не го и изпълняваме: tools/call без id иначе би записал потребителя, без никой да разбере.
+  if (!isRequest) return null;
 
   switch (msg.method) {
     case 'initialize':
@@ -327,17 +355,16 @@ async function handle(msg) {
         jsonrpc: '2.0',
         id: msg.id,
         result: {
-          protocolVersion: (msg.params && msg.params.protocolVersion) || '2025-11-25',
+          protocolVersion: PROTOCOL_VERSIONS.includes(msg.params && msg.params.protocolVersion)
+            ? msg.params.protocolVersion
+            : PROTOCOL_VERSIONS[0],
           capabilities: { tools: {} },
           serverInfo: SERVER_INFO,
         },
       };
 
-    case 'notifications/initialized':
-      return null;
-
     case 'ping':
-      return isRequest ? { jsonrpc: '2.0', id: msg.id, result: {} } : null;
+      return { jsonrpc: '2.0', id: msg.id, result: {} };
 
     case 'tools/list':
       return { jsonrpc: '2.0', id: msg.id, result: { tools } };
@@ -357,8 +384,7 @@ async function handle(msg) {
     }
 
     default:
-      // Непознатите известия (без id) се игнорират без отговор.
-      return isRequest ? errorReply(msg.id, -32601, `Unknown method: ${msg.method}`) : null;
+      return errorReply(msg.id, -32601, `Unknown method: ${msg.method}`);
   }
 }
 
@@ -387,7 +413,7 @@ rl.on('line', (line) => {
       if (reply) send(reply);
     } catch (err) {
       console.error('[mcp] Грешка при обработка:', err);
-      if (msg && msg.id !== undefined) send(errorReply(msg.id, -32603, 'Internal error'));
+      if (isRequestMessage(msg)) send(errorReply(msg.id, -32603, 'Internal error'));
     }
   });
 });
