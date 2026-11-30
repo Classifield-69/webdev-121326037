@@ -63,3 +63,64 @@ test('config: всички проблеми се съобщават наведн
     return true;
   });
 });
+
+// ---- PUBLIC_BASE_URL и Google (Фаза B) ---------------------------------------
+
+test('config: без PUBLIC_BASE_URL и GOOGLE_* приложението тръгва; publicBaseUrl и google са null', () => {
+  const c = loadConfig({ DATABASE_URL: URL, PUBLIC_BASE_URL: '  ', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: ' ' });
+  assert.equal(c.publicBaseUrl, null);
+  assert.equal(c.google, null);
+});
+
+test('config: PUBLIC_BASE_URL се приема без наклонената черта в края', () => {
+  assert.equal(loadConfig({ DATABASE_URL: URL, PUBLIC_BASE_URL: 'http://localhost:3000/' }).publicBaseUrl, 'http://localhost:3000');
+  assert.equal(loadConfig({ DATABASE_URL: URL, PUBLIC_BASE_URL: 'https://x.onrender.com' }).publicBaseUrl, 'https://x.onrender.com');
+});
+
+test('config: PUBLIC_BASE_URL, който не е http(s) адрес само с хост, се отказва', () => {
+  for (const PUBLIC_BASE_URL of ['localhost:3000', 'ftp://x.com', 'https://x.com/app', 'https://x.com/?a=1', 'https://x.com/#h', 'не е адрес']) {
+    assert.throws(
+      () => loadConfig({ DATABASE_URL: URL, PUBLIC_BASE_URL }),
+      (err) => err instanceof ConfigError && /PUBLIC_BASE_URL/.test(err.message),
+      PUBLIC_BASE_URL,
+    );
+  }
+});
+
+test('config: в продукция PUBLIC_BASE_URL трябва да е https', () => {
+  assert.throws(
+    () => loadConfig({ DATABASE_URL: URL, NODE_ENV: 'production', PUBLIC_BASE_URL: 'http://x.onrender.com' }),
+    (err) => err instanceof ConfigError && /PUBLIC_BASE_URL/.test(err.message) && /https/.test(err.message),
+  );
+  assert.equal(
+    loadConfig({ DATABASE_URL: URL, NODE_ENV: 'production', PUBLIC_BASE_URL: 'https://x.onrender.com' }).publicBaseUrl,
+    'https://x.onrender.com',
+  );
+});
+
+test('config: GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET заедно дават google (замразен)', () => {
+  const c = loadConfig({
+    DATABASE_URL: URL, PUBLIC_BASE_URL: 'http://localhost:3000',
+    GOOGLE_CLIENT_ID: ' id.apps.googleusercontent.com ', GOOGLE_CLIENT_SECRET: ' s3cr3t-value ',
+  });
+  assert.deepEqual(c.google, { clientId: 'id.apps.googleusercontent.com', clientSecret: 's3cr3t-value' });
+  assert.ok(Object.isFrozen(c.google));
+});
+
+test('config: само единият от GOOGLE_* е грешка, без стойността в съобщението', () => {
+  for (const env of [{ GOOGLE_CLIENT_ID: 'only-id-value' }, { GOOGLE_CLIENT_SECRET: 'only-secret-value' }]) {
+    assert.throws(
+      () => loadConfig({ DATABASE_URL: URL, PUBLIC_BASE_URL: 'http://localhost:3000', ...env }),
+      (err) => err instanceof ConfigError
+        && /GOOGLE_CLIENT_ID/.test(err.message) && /GOOGLE_CLIENT_SECRET/.test(err.message)
+        && !/only-(id|secret)-value/.test(err.message),
+    );
+  }
+});
+
+test('config: Google без PUBLIC_BASE_URL е грешка (redirect URI се строи от него)', () => {
+  assert.throws(
+    () => loadConfig({ DATABASE_URL: URL, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's3cr3t-value' }),
+    (err) => err instanceof ConfigError && /PUBLIC_BASE_URL/.test(err.message) && !err.message.includes('s3cr3t-value'),
+  );
+});

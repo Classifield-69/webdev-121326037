@@ -17,11 +17,13 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - Migrate: `npm run migrate` (чете DATABASE_URL от .env или от средата)
 - Seed: `npm run seed` (след migrate; само клубове и тагове, идемпотентен)
 - Coverage: `npm run coverage` (= `coverage:services` 100% редове/функции/разклонения за `src/services/**` и `coverage:all` ≥ 80% редове/разклонения за `src/**`; пада с код 1 под прага)
+- Docker: `docker build -t webdev .` и `docker run --rm -p 3000:3000 --env-file .env webdev` (при старт: migrate → seed → server; `NODE_ENV=production`)
+- Разгръщане: Render Free (Docker, Frankfurt), база — Neon клон `production`; адресът е `liveUrl` в `course.json`; проверка `node checks/ex4.mjs`
 - MCP server: 
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
-- `src/config.js` е единственото място, откъдето приложението чете `process.env`. Отделните скриптове в `scripts/` четат `DATABASE_URL` сами.
+- `src/config.js` е единственото място, откъдето приложението чете `process.env`. `PUBLIC_BASE_URL` и `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` не са задължителни, но двата Google ключа се задават заедно и изискват `PUBLIC_BASE_URL` (https в продукция). Отделните скриптове в `scripts/` четат `DATABASE_URL` сами.
 - `src/app.js` сглобява приложението без `listen`; `src/server.js` го стартира и спира при SIGTERM/SIGINT.
 - Грешка към клиента: `{ "error": "<изречение на български>" }` без stack trace (`src/middleware/errors.js`). Детайлът на 500 отива само в лога на сървъра.
 - Сервизът отказва с `ServiceError` от `src/services/errors.js` (`validation`, `unauthorized`, `forbidden`, `notFound`, `conflict` + изречение) и не знае за HTTP статуси. Видът става статус (400/401/403/404/409) само в `src/middleware/errors.js`; MCP показва същото изречение с `isError: true`.

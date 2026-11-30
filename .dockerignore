@@ -1,0 +1,9 @@
+# Allowlist: всичко е изключено, освен изброеното. Нов файл в корена (например .env.production)
+# не може да попадне в образа случайно.
+*
+!package.json
+!package-lock.json
+!src/
+!public/
+!migrations/
+!scripts/
