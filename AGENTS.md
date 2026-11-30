@@ -8,9 +8,11 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
-- Install: 
+- Install: `npm install`
 - Run: 
-- Test: 
+- Test: `npm test` (PGlite в паметта, без DATABASE_URL и мрежа)
+- Migrate: `npm run migrate` (чете DATABASE_URL от .env или от средата)
+- Seed: `npm run seed` (след migrate; само клубове и тагове, идемпотентен)
 - Coverage: 
 - MCP server: 
 
