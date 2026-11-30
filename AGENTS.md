@@ -4,12 +4,13 @@ Read this file at the start of every session. Keep it short and correct; update 
 
 ## Project
 <!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
+Клубни събития: организатори на студентски клубове публикуват събития с ограничен брой места; членовете се записват и отписват.
 See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
 - Install: `npm install`
-- Run: 
+- Run: `npm start` (http://localhost:3000; чете .env; без DATABASE_URL спира с код 1 и назовава променливата)
 - Test: `npm test` (PGlite в паметта, без DATABASE_URL и мрежа)
 - Migrate: `npm run migrate` (чете DATABASE_URL от .env или от средата)
 - Seed: `npm run seed` (след migrate; само клубове и тагове, идемпотентен)
@@ -18,6 +19,11 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
+- `src/config.js` е единственото място, откъдето приложението чете `process.env`. Отделните скриптове в `scripts/` четат `DATABASE_URL` сами.
+- `src/app.js` сглобява приложението без `listen`; `src/server.js` го стартира и спира при SIGTERM/SIGINT.
+- Грешка към клиента: `{ "error": "<изречение на български>" }` без stack trace (`src/middleware/errors.js`). Детайлът на 500 отива само в лога на сървъра.
+- Тестовете в `test/` следват структурата на `src/`. HTTP тестовете ползват вградения `fetch` срещу `app.listen(0)`; базата в тестовете е PGlite (`test/helpers/testDb.js`).
+- Всяка страница в `public/` има `lang="bg"`, viewport meta и `<title>` (тестът за AC-16 го проверява).
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
@@ -29,6 +35,12 @@ Requests arrive two ways and both end in the same place:
 A route handler reads the request and turns a result into a status code. A service holds the
 rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL. An MCP tool
 that talks to the database directly is a second, unguarded way into your data: never add one.
+
+- HTTP: `src/app.js`, `src/middleware/`, `src/routes/` (Фаза 3)
+- Services: `src/services/` (Фаза 3)
+- Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`)
+- База: PostgreSQL (Neon); схемата е в `migrations/`
+- MCP: `mcp-server/` (`tools.js` — Фаза 6)
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->

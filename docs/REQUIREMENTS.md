@@ -41,12 +41,12 @@
 ## Приложение и данни
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 1 | Сървър, интерфейс и релационна БД в едно публично GitHub repo | [ ] | | |
+| 1 | Сървър, интерфейс и релационна БД в едно публично GitHub repo | [~] | `src/server.js`, `src/app.js`, `public/`, `migrations/` | `test/app.test.js`, `test/server.test.js`; публичното repo — Фаза 9 |
 | 2 | Поне 3 обекта и поне 1 връзка много-към-много (User, Club, Event; членство, участие) | [~] | `migrations/001–004` | `test/data/schema-*.test.js`; REST — Фаза 3 |
-| 3 | REST API между интерфейса и сървъра | [ ] | | |
+| 3 | REST API между интерфейса и сървъра | [~] | `src/app.js`, `src/middleware/errors.js` | `test/app.test.js` (JSON 404/400/413); маршрутите — Фаза 3 |
 | 4 | Всяка промяна на схемата е номерирана миграция | [x] | `migrations/`, `src/data/migrate.js`, `scripts/migrate.js` | `test/data/migrate.test.js` (ред, идемпотентност, rollback, checksum, имена) |
 | 5 | Разгърнато на публичен адрес, работи на деня на защитата | [ ] | | |
-| 6 | Никаква тайна (API ключ, client secret, парола) в repo-то | [~] | `scripts/migrate.js`, `.gitignore` | DATABASE_URL само от средата; търсене в историята — Фаза 9 |
+| 6 | Никаква тайна (API ключ, client secret, парола) в repo-то | [~] | `src/config.js`, `scripts/migrate.js`, `.gitignore` | DATABASE_URL само от средата; `test/config.test.js`, `test/server.test.js` (стойността на DATABASE_URL не изтича); търсене в историята — Фаза 9 |
 
 ## Вход и права
 | # | Изискване | Статус | Къде | Проверка |
@@ -87,7 +87,7 @@
 ## Документи
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 27 | SPEC.md и AGENTS.md в корена на repo-то, актуални | [ ] | | |
+| 27 | SPEC.md и AGENTS.md в корена на repo-то, актуални | [~] | `AGENTS.md` (Commands, Conventions, Layers) | ръчно; SPEC.md има празни секции (Model, MCP tools таблица, Traceability) |
 
 ## Тестове
 | # | Изискване | Статус | Къде | Проверка |
