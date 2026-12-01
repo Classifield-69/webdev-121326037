@@ -19,6 +19,7 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - Coverage: `npm run coverage` (= `coverage:services` 100% редове/функции/разклонения за `src/services/**` и `coverage:all` ≥ 80% редове/разклонения за `src/**`; пада с код 1 под прага)
 - Docker: `docker build -t webdev .` и `docker run --rm -p 3000:3000 --env-file .env webdev` (при старт: migrate → seed → server; `NODE_ENV=production`)
 - Разгръщане: Render Free (Docker, Frankfurt), база — Neon клон `production`; адресът е `liveUrl` в `course.json`; проверка `node checks/ex4.mjs`
+- Тайни в историята: `npm run secrets:history` (търси стойностите от `.env` във всеки commit; печата само имена и брой, изход 1 при съвпадение) и gitleaks: `docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.21.2 git /repo --redact --no-banner -v`
 - MCP server: 
 
 ## Conventions
@@ -69,6 +70,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 ## Tests and coverage
 - Every acceptance criterion in `SPEC.md` has an id like `AC-3`, and a test whose title contains that id.
 - The coverage gate runs in CI: 100% of the service layer, 80% overall.
+- Покритието на Node (V8) не брои операндите на `||`/`&&` като разклонения: правило, което трябва да има свой тест, се пише като отделен `if` (виж B3 в AGENT_LOG).
 - A test is evidence. Changing a test so the code passes destroys the evidence.
 
 ## Работен процес
