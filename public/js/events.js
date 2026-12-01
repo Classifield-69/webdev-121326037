@@ -56,7 +56,7 @@ function render() {
   list.replaceChildren(...events.map((e) => el('li', { 'data-event-id': e.id }, card(e))));
   emptyText.textContent = clubFilter
     ? 'Този клуб няма предстоящи събития. Избери „Всички клубове“ или виж другите клубове.'
-    : 'Няма предстоящи събития в клубовете. Присъедини се към клуб, за да виждаш какво организира.';
+    : 'Няма предстоящи събития в клубовете. Присъедини се към клуб, за да виждаш събитията му.';
   showState(view, pickState({ loading: false, error: null, items: events }));
 }
 

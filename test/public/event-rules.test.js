@@ -32,7 +32,7 @@ test('AC-17 validateEvent: всяка грешка е до своето поле
   const by = Object.fromEntries(errors.map((e) => [e.field, e.message]));
   assert.equal(by.title, 'Заглавието трябва да е от 1 до 120 знака.');
   assert.equal(by.summary, 'Резюмето трябва да е от 1 до 280 знака.');
-  assert.equal(by.capacity, 'Капацитетът трябва да е цяло число от 1 до 1000.');
+  assert.equal(by.capacity, 'Броят места трябва да е цяло число от 1 до 1000.');
 });
 
 test('validateEvent: начало в миналото, капацитет 1001 или дробен, заглавие 121 знака', () => {

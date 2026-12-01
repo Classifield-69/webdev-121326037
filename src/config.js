@@ -74,7 +74,7 @@ function readGoogle(env, publicBaseUrl, problems) {
     return null;
   }
   if (!publicBaseUrl) {
-    problems.push('Входът с Google изисква PUBLIC_BASE_URL: от него се строи адресът за връщане.');
+    problems.push('Входът с Google изисква PUBLIC_BASE_URL: от него се съставя адресът за връщане.');
     return null;
   }
   return Object.freeze({ clientId, clientSecret });

@@ -37,7 +37,7 @@ export function validateEvent(values, { now = new Date(), editing = false } = {}
   else if (new Date(iso) <= now) add('starts_at', 'Началото трябва да е в бъдещето.');
   if (!within(values.place, 1, LIMITS.place)) add('place', `Мястото трябва да е от 1 до ${LIMITS.place} знака.`);
   const cap = str(values.capacity).trim();
-  if (!/^\d+$/.test(cap) || Number(cap) < 1 || Number(cap) > 1000) add('capacity', 'Капацитетът трябва да е цяло число от 1 до 1000.');
+  if (!/^\d+$/.test(cap) || Number(cap) < 1 || Number(cap) > 1000) add('capacity', 'Броят места трябва да е цяло число от 1 до 1000.');
   if ((values.tags ?? []).length > TAGS_MAX) add('tags', `Избери най-много ${TAGS_MAX} тага.`);
   return errors;
 }

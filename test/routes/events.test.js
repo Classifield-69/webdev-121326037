@@ -125,7 +125,7 @@ test('AC-12 POST /api/events: член -> 403, лоши полета -> 400, б�
 
   const bad = await app.call('POST', '/api/events', { token: orgToken, body: valid({ club_id: club.id, capacity: 1001 }) });
   assert.equal(bad.status, 400);
-  assert.deepEqual(await bad.json(), { error: 'Капацитетът трябва да е цяло число от 1 до 1000.' });
+  assert.deepEqual(await bad.json(), { error: 'Броят места трябва да е цяло число от 1 до 1000.' });
 
   const noClub = await app.call('POST', '/api/events', { token: orgToken, body: valid() });
   assert.equal(noClub.status, 400);

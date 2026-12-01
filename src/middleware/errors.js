@@ -28,7 +28,7 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
   const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
   if (status === 500) {
     console.error(err);
-    return res.status(500).json({ error: 'Нещо се обърка на сървъра. Опитай отново.' });
+    return res.status(500).json({ error: 'Нещо се обърка на сървъра. Опитай пак след малко.' });
   }
   res.status(status).json({ error: MESSAGES[err.type] ?? 'Невалидна заявка.' });
 }

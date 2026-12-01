@@ -10,7 +10,7 @@ missing: the screen tells you what is happening, you can get through it with a k
 the text is readable, and nothing jumps around while it loads.
 
 Екрани: `login.html` (вход, регистрация, Google), `events.html`, `my.html`, `clubs.html`, `event-form.html` (ново събитие и редакция с `?id=N`, чернова от модела); `index.html` само пренасочва.
-Браузърните проверки по-долу (Фаза D, 2026-12-01) са от агента: истински Chrome без прозорец (headless), управляван през DevTools протокола от временен скрипт (не е в repo-то), срещу приложението върху PGlite с тестови данни и бавен фалшив модел. Ръчната проверка от автора в DevTools е отделен ред в „Проверка“ и още предстои.
+Браузърните проверки по-долу (Фаза D, 2026-12-01) са от агента: истински Chrome без прозорец (headless), управляван през DevTools протокола от временен скрипт (не е в repo-то), срещу приложението върху PGlite с тестови данни и бавен фалшив модел. Ръчните проверки на автора на живия адрес (2026-12-01) са отделни изречения в „how I checked“: 380/768/1280 px, клавиатура, контраст с WebAIM, отказ при полето за капацитет, вход с Google, записване от втори акаунт, PATCH на чуждо събитие от втори акаунт → 403. Черновата от истинския Gemini на живия адрес още не е потвърдена: моделът по подразбиране връща 404 и черновата там е резервната (READINESS.md §7 т. 1). Не са проверявани: екранен четец (VoiceOver), Safari и Firefox.
 
 ## Layout and typography
 
@@ -52,7 +52,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 ## The model feature
 
 - [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked: на живия адрес с истинския Gemini (авторът, 2026-12-01) черновата идва с етикет „Предложение от модела“. С фалшив модел, който отговаря след 2,5 s: след 0,6 s бутонът е „Моделът мисли…“ (неактивен, `aria-busy`), под него пулсираща точка и „Моделът мисли… Обикновено отнема няколко секунди…“ в `role="status"`, а полетата на формата остават активни ([снимка](screenshots/model-thinking.png)). Пулсира точката, не текстът — иначе контрастът пада.
+  - how I checked: с фалшив модел, който отговаря след 2,5 s: след 0,6 s бутонът е „Моделът мисли…“ (неактивен, `aria-busy`), под него пулсираща точка и „Моделът мисли… Обикновено отнема няколко секунди…“ в `role="status"`, а полетата на формата остават активни ([снимка](screenshots/model-thinking.png)). Пулсира точката, не текстът — иначе контрастът пада.
 - [x] **It shows when it failed,** and the rest of the screen still works.
   - how I checked: без `GEMINI_API_KEY` (както при таймаут или 429, AC-19) панелът е „Чернова без модела: моделът не е достъпен…“ ([снимка](screenshots/model-fallback.png)); без мрежа — „Сървърът не отговаря…“ до полето за описание, бутонът е пак активен, а формата приема текст ([снимка](screenshots/model-failed.png)). `test/public/event-rules.test.js`.
 - [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.

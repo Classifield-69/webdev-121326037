@@ -20,7 +20,7 @@ test('неочаквана грешка -> 500 с общо изречение; �
   const res = await fetch(`${await serve(app, t)}/boom`);
   assert.equal(res.status, 500);
   const text = await res.text();
-  assert.deepEqual(JSON.parse(text), { error: 'Нещо се обърка на сървъра. Опитай отново.' });
+  assert.deepEqual(JSON.parse(text), { error: 'Нещо се обърка на сървъра. Опитай пак след малко.' });
   assert.ok(!text.includes('таен детайл'));
   assert.equal(logged.mock.callCount(), 1);
 });

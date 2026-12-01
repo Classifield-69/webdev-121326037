@@ -43,7 +43,7 @@
 | B | Разгръщане + Google | 4 | Агентът; акаунтите и тайните — авторът | **B1** `Dockerfile` (`node:22-alpine`), `.dockerignore`, Render Free (Frankfurt, миграции при старт), Auto-Deploy „After CI Checks Pass“, `course.json` `liveUrl` · **B2** Google OAuth в `src/auth/google.js` (не в `src/routes/` заради `checks/ex3.mjs`), свързване само при `email_verified=true` (AC-5) · **B3** умишлено счупен гейт → червен CI → поправка · **B4** търсене на тайни в историята; данните оцеляват след redeploy | 5, 6, 8, 9 | 1 |
 | C | Модел + MCP | 3 | Агентът; протоколният код — авторът (с изключение на лога, виж „Решения“) | ✔ готово 2026-12-01 (без истинско извикване на модела и без ръчна проверка от Claude Code — авторът). **C1** детерминистичен fallback · **C2** `src/model/geminiClient.js` (`AbortSignal.timeout`, JSON схема), `draftService` проверява срещу `tags`; тестове с фалшив клиент и капан за `fetch`; **питам преди първото реално извикване** · **C3** `POST /api/events/draft` · **C4** `mcp-server/tools.js` → `src/services/`, `findSessionByToken`, ленива връзка, stderr само `method`/`id` (AC-13, 14) | 11–20; тема (модел, MCP) | 2 |
 | D | Интерфейс | 3–4 | Агентът | ✔ готово 2026-12-01 (ръчните проверки от автора — в docs/UI.md). `tokens.css` (светла/тъмна тема), 5 екрана, `api.js`, `state.js` (четирите състояния), `aria-live`, `:focus-visible`, цели ≥ 44 px, „Моделът мисли…“; `docs/UI.md` и снимки (AC-6 без презареждане, AC-15…17) | 21–26 | 2 |
-| E | Финал и защита | 5 | Авторът, агентът помага | `READINESS.md`, `node checks/ex3.mjs`/`ex5.mjs`/`project.mjs`, `REVIEW.md`, `test(Rn)`/`fix(Rn)`, `DEFENSE.md` | 27, 28, 30 | 1 |
+| E | Финал и защита | 5 | Авторът, агентът помага | в процес (2026-12-01): `READINESS.md` и черновата на `DEFENSE.md` — готови от агента; ръчните проверки — авторът; `REVIEW.md`, `test(Rn)`/`fix(Rn)` — чакат партньора (виж „Задачи за Фаза E“) | 27, 28, 30 | 1 |
 
 Тестове и покритие (бившата Фаза 8) не са отделна фаза: гейтът работи от A1, а Traceability се попълва след всеки commit.
 
@@ -85,7 +85,14 @@
 - [x] Тестове с AC-13 и AC-14 в заглавието (PGlite, без мрежа).
 
 ## Задачи за Фаза E (преди защитата)
-- [ ] Google Auth Platform → Audience: публикуване „In production“. В режим Testing влизат само добавените test users, тоест на защитата никой друг не може да влезе с Google.
+- [x] Google Auth Platform → Audience: решено да остане „Testing“ (авторът, 2026-12-01). Вход с Google — само за добавените Test users; имейл и парола — за всички. Записано като пропуск в READINESS.md.
+- [x] READINESS.md (деветте раздела), черновата на DEFENSE.md без последния раздел, SPEC.md Architecture — рендиране по екрани, повторна проверка за тайни (без gitleaks — Docker беше спрян), `.env.example` с `TEST_DATABASE_URL` и `NODE_ENV` (агентът, 2026-12-01).
+- [x] От автора (2026-12-01): rollback в Render (11,1 s; обратно 31,9 s), waterfall на живия адрес (14 заявки, Finish 284 ms), PATCH на чуждо събитие от втори акаунт → 403. Записани в READINESS.md.
+- [ ] **Моделът на живо.** `gemini-2.5-flash` връща HTTP 404 (авторът, `model-cost.mjs`, 2026-12-01); черновите на живия адрес са резервните. Стъпки: ListModels (скрипт в scratchpad, пуска авторът) → нов модел по подразбиране, проверен с `model-cost.mjs` (`responseSchema` с `enum`, `thinkingBudget`) → код, SPEC.md, `.env.example`, тестове → `MODEL_NAME` в Render → чернова на живия адрес с етикет „Предложение от модела“.
+- [ ] От автора: MCP от Claude Code с истински потребител и токен; цената на една чернова (след новия модел).
+- [ ] От автора: DEFENSE.md със свои думи и последният раздел.
+- [ ] **Упр. 5 чака партньора.** Още няма определен партньор (2026-12-01). REVIEW.md не се създава и `test(Rn)`/`fix(Rn)` не се правят, докато няма: repo и замразен commit на партньора (минаване A — Gemini CLI, минаване B — друг инструмент, ръчно минаване) и ревю на партньора за този проект (Rn за `test(Rn)` → червен CI → `fix(Rn)` → зелен CI). Дотогава `checks/ex5.mjs` и `checks/project.mjs` остават червени.
+- Тестовите потребители в `production` остават (решение на автора, 2026-12-01).
 - [x] GitHub → Settings → Code security: Secret scanning и Push protection — repo-то е публично и двете са Enabled (B4, 2026-12-01, проверено от автора).
 
 ## Известни бележки
