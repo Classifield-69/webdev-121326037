@@ -14,6 +14,7 @@ const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 200; // огромна парола е евтин начин да се натовари scrypt
 const EMAIL_MAX = 254;
 const NAME_MAX = 100;
+const GOOGLE_SUB_MAX = 255; // Google: sub е най-много 255 знака ASCII
 
 const MSG = {
   email: 'Въведи валиден имейл адрес.',
@@ -58,6 +59,9 @@ function checkGoogleProfile(profile) {
   const { sub, email, emailVerified, name } = profile ?? {};
   const normalized = typeof email === 'string' ? normalizeEmail(email) : '';
   if (typeof sub !== 'string' || sub === '' || normalized.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+$/.test(normalized)) {
+    throw validation(MSG.googleProfile);
+  }
+  if (sub.length > GOOGLE_SUB_MAX) {
     throw validation(MSG.googleProfile);
   }
   // Името от Google не е задължително; без него — частта от имейла преди @.
