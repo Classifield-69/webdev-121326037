@@ -55,14 +55,14 @@ test('AC-19 клиентът иска ключ и име на модел', () =>
   assert.throws(() => createGeminiClient({ apiKey: KEY, modelName: '', fetch: fakeFetch() }), /modelName/);
 });
 
-test('AC-19 заявката: модел в адреса, ключ само в заглавка, описание и тагове в тялото, JSON схема, без мислене', async () => {
+test('AC-19 заявката: модел в адреса, ключ само в заглавка, описание и тагове в тялото, JSON схема, най-ниското общо ниво на мислене', async () => {
   const fetch = fakeFetch(() => answer({ title: 'З', summary: 'Р', tags: ['спорт'] }));
-  const client = createGeminiClient({ apiKey: KEY, modelName: 'gemini-2.5-flash', fetch });
+  const client = createGeminiClient({ apiKey: KEY, modelName: 'gemini-3.5-flash-lite', fetch });
   await client.draft({ text: 'Турнир по шах в петък', tags: TAGS });
 
   assert.equal(fetch.calls.length, 1);
   const { url, init, body } = fetch.calls[0];
-  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
   assert.doesNotMatch(url, new RegExp(KEY));
   assert.equal(init.method, 'POST');
   assert.equal(init.headers['x-goog-api-key'], KEY);
@@ -74,7 +74,13 @@ test('AC-19 заявката: модел в адреса, ключ само в �
   assert.deepEqual(cfg.responseSchema.required, ['title', 'summary', 'tags']);
   assert.deepEqual(cfg.responseSchema.properties.tags.items.enum, TAGS);
   assert.equal(cfg.responseSchema.properties.tags.maxItems, 5);
-  assert.equal(cfg.thinkingConfig.thinkingBudget, 0);
+  // Gemini 3: мисленето се задава с ниво, не с бюджет (thinkingBudget: 0 → 400 или се игнорира).
+  // „low“ е единственото ниво, което имат и gemini-3.8-flash, и gemini-3.5-flash(-lite).
+  assert.deepEqual(cfg.thinkingConfig, { thinkingLevel: 'low' });
+  // temperature е deprecated и се игнорира в Gemini 3, а в следващите модели дава 400.
+  assert.equal('temperature' in cfg, false);
+  // Мисленето се брои в maxOutputTokens: 512 режеше JSON-а; 2048 × $2.50/1M е под $0.006 на чернова.
+  assert.equal(cfg.maxOutputTokens, 2048);
   // Към доставчика отива само описанието и таговете: единственото съдържание е точно това.
   assert.deepEqual(body.contents, [{ role: 'user',
     parts: [{ text: 'Разрешени тагове: спорт, музика, турнир\nОписание: Турнир по шах в петък' }] }]);

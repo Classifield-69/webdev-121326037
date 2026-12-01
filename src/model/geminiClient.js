@@ -44,10 +44,12 @@ function requestBody(text, tags) {
         required: ['title', 'summary', 'tags'],
         propertyOrdering: ['title', 'summary', 'tags'],
       },
-      temperature: 0.4,
-      maxOutputTokens: 512,
-      // 2.5-flash „мисли“ по подразбиране и лесно минава 10 s; за три полета не е нужно.
-      thinkingConfig: { thinkingBudget: 0 },
+      // Без temperature: в Gemini 3 е deprecated и се игнорира, а в следващите модели дава 400.
+      // Мисленето се брои в maxOutputTokens, затова лимитът е с място за него (512 режеше JSON-а).
+      maxOutputTokens: 2048,
+      // Gemini 3 не изключва мисленето и не приема thinkingBudget: 0 (400 или таймаут, проба 2026-12-01).
+      // „low“ е най-ниското ниво, което имат и gemini-3.8-flash, и gemini-3.5-flash(-lite).
+      thinkingConfig: { thinkingLevel: 'low' },
     },
   };
 }

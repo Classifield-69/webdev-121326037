@@ -19,7 +19,7 @@ test('AC-19 с ключ в config и спрял доставчик -> резер
     outside.push({ url: String(url), key: init.headers['x-goog-api-key'] });
     return new Response('{}', { status: 503 });
   });
-  const real = await startApp({ config: { model: { apiKey: 'trap-key', modelName: 'gemini-2.5-flash' } } });
+  const real = await startApp({ config: { model: { apiKey: 'trap-key', modelName: 'gemini-3.5-flash-lite' } } });
   t.after(() => real.stop());
   const user = await f.createUser(real.db);
   const club = await f.createClub(real.db);
@@ -29,7 +29,7 @@ test('AC-19 с ключ в config и спрял доставчик -> резер
   assert.equal(res.status, 200);
   assert.equal((await res.json()).source, 'fallback');
   assert.equal(outside.length, 1);
-  assert.match(outside[0].url, /^https:\/\/generativelanguage\.googleapis\.com\/.*gemini-2\.5-flash/);
+  assert.match(outside[0].url, /^https:\/\/generativelanguage\.googleapis\.com\/.*gemini-3\.5-flash-lite/);
   assert.doesNotMatch(outside[0].url, /trap-key/);
   assert.equal(outside[0].key, 'trap-key');
 });

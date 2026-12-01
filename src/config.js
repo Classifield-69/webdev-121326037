@@ -11,7 +11,8 @@ class ConfigError extends Error {
 }
 
 const DEFAULT_PORT = 3000;
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+// gemini-2.5-flash връща 404 за нови ключове (2026-12-01); 3.5-flash-lite мина пробата с нашата заявка.
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 function loadConfig(env = process.env) {
   const problems = [];
@@ -87,7 +88,7 @@ function readModel(env, problems) {
   if (!apiKey) return null;
   const modelName = (env.MODEL_NAME ?? '').trim() || DEFAULT_MODEL;
   if (!/^[A-Za-z0-9._-]+$/.test(modelName)) {
-    problems.push('MODEL_NAME може да съдържа само букви, цифри, „.“, „-“ и „_“, например gemini-2.5-flash.');
+    problems.push('MODEL_NAME може да съдържа само букви, цифри, „.“, „-“ и „_“, например gemini-3.5-flash-lite.');
     return null;
   }
   return Object.freeze({ apiKey, modelName });

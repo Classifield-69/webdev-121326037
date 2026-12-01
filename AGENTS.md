@@ -60,7 +60,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file: `src/model/geminiClient.js` (Gemini през REST, ключ в заглавката `x-goog-api-key`, `thinkingBudget: 0`). Тестовете на HTTP слоя не го импортират, иначе `checks/ex3.mjs` ги брои за „model call in the HTTP layer“.
+- The provider is named in exactly one file: `src/model/geminiClient.js` (Gemini през REST, ключ в заглавката `x-goog-api-key`, `thinkingLevel: "low"`, без `temperature`, `maxOutputTokens` 2048 — мисленето се брои в него; Gemini 3 не приема `thinkingBudget: 0`). Тестовете на HTTP слоя не го импортират, иначе `checks/ex3.mjs` ги брои за „model call in the HTTP layer“.
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.

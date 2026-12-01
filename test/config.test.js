@@ -130,10 +130,10 @@ test('AC-19 config: без GEMINI_API_KEY model е null (приложениет�
   assert.equal(loadConfig({ DATABASE_URL: URL, GEMINI_API_KEY: '  ', MODEL_NAME: 'gemini-2.5-pro' }).model, null);
 });
 
-test('AC-19 config: с ключ и без MODEL_NAME моделът е gemini-2.5-flash (замразен)', () => {
-  assert.equal(DEFAULT_MODEL, 'gemini-2.5-flash');
+test('AC-19 config: с ключ и без MODEL_NAME моделът е gemini-3.5-flash-lite (замразен)', () => {
+  assert.equal(DEFAULT_MODEL, 'gemini-3.5-flash-lite');
   const c = loadConfig({ DATABASE_URL: URL, GEMINI_API_KEY: ' key-value ' });
-  assert.deepEqual(c.model, { apiKey: 'key-value', modelName: 'gemini-2.5-flash' });
+  assert.deepEqual(c.model, { apiKey: 'key-value', modelName: 'gemini-3.5-flash-lite' });
   assert.ok(Object.isFrozen(c.model));
 });
 
@@ -153,6 +153,6 @@ test('AC-19 config: MODEL_NAME с непозволени знаци е греш�
 
 test('AC-19 readModelConfig: същото правило за MCP сървъра (без DATABASE_URL); грешка -> ConfigError', () => {
   assert.equal(readModelConfig({}), null);
-  assert.deepEqual(readModelConfig({ GEMINI_API_KEY: 'k' }), { apiKey: 'k', modelName: 'gemini-2.5-flash' });
+  assert.deepEqual(readModelConfig({ GEMINI_API_KEY: 'k' }), { apiKey: 'k', modelName: 'gemini-3.5-flash-lite' });
   assert.throws(() => readModelConfig({ GEMINI_API_KEY: 'k', MODEL_NAME: 'a b' }), ConfigError);
 });
