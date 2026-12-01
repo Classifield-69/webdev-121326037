@@ -5,36 +5,35 @@
 // Инструменти:
 //   От Упражнение 1 (локални данни от lectures.json):
 //     find_lecture, search_lectures
-//   От проекта (викат HTTP маршрутите на приложението, следователно
-//   същите service функции, с обикновен сесиен токен, никога като админ):
+//   От проекта (mcp-server/tools.js: викат същите функции от src/services/ като HTTP маршрутите,
+//   с обикновен сесиен токен, никога като админ):
 //     upcoming_events, my_registrations, register, cancel_registration, draft_event
 //
-// Настройки (environment variables, никога в repo-то):
-//   APP_URL            адрес на приложението, по подразбиране http://localhost:3000
-//   MCP_TOKEN          сесиен токен на ОБИКНОВЕН потребител (участник)
-//   MCP_TIMEOUT_MS     таймаут на заявка към приложението, по подразбиране 8000
+// Настройки (environment variables от .env чрез `npm run mcp`, никога в repo-то):
+//   MCP_TOKEN          сесиен токен на ОБИКНОВЕН потребител (npm run mcp-token -- <имейл>)
+//   DATABASE_URL       същата база като приложението; отваря се при първия проектен инструмент
+//   GEMINI_API_KEY, MODEL_NAME  за draft_event; без ключ черновата е резервната
 //
-// Правило: stdout е само за JSON-RPC отговори. Всичко останало отива в stderr.
+// Правило: stdout е само за JSON-RPC отговори. Всичко останало отива в stderr,
+// и то само method и id на заявката — без аргументите и без токена (решение на автора, 2026-11-30).
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
+const { projectToolsFromEnv, ToolError } = require('./tools');
 
 // ---------------------------------------------------------------------------
 // Настройки
 // ---------------------------------------------------------------------------
 
-const SERVER_INFO = { name: 'club-events', version: '0.2.0' };
+const SERVER_INFO = { name: 'club-events', version: '0.3.0' };
 // Версиите на MCP, които сървърът поддържа. Първата е най-новата.
 // Частта, която ползваме (initialize, tools/list, tools/call с text и isError), е еднаква в трите.
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
-const APP_URL = (process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const SESSION_TOKEN = process.env.MCP_TOKEN || '';
-// Само цяло положително число; всичко друго (празно, -5, "abc") → 8000 ms.
-const rawTimeout = Number(process.env.MCP_TIMEOUT_MS);
-const TIMEOUT_MS = Number.isInteger(rawTimeout) && rawTimeout > 0 ? rawTimeout : 8000;
+const project = projectToolsFromEnv(process.env);
+const HAS_TOKEN = Boolean((process.env.MCP_TOKEN || '').trim());
 
 // ---------------------------------------------------------------------------
 // Локални данни (Упражнение 1): зареждат се веднъж при старта
@@ -92,67 +91,7 @@ const tools = [
       required: ['query'],
     },
   },
-  {
-    name: 'upcoming_events',
-    description:
-      'Lists upcoming club events (soonest first) with id, title, date, place, club and free seats. ' +
-      'Use it when the user asks what events are coming up, or before register to find an event id.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        club_id: { type: 'integer', description: 'Optional: only events of this club' },
-        limit: { type: 'integer', description: 'How many events to return, 1 to 50 (default 10)' },
-      },
-    },
-  },
-  {
-    name: 'my_registrations',
-    description:
-      'Lists the events the current user is registered for, with id, title, date and place. ' +
-      'Use it when the user asks "where am I signed up?" or before cancel_registration.',
-    inputSchema: { type: 'object', properties: {} },
-  },
-  {
-    name: 'register',
-    description:
-      'Registers the current user for one event by its id. Fails with a readable message if the ' +
-      'event is full, already started, the user is already registered or is not a club member. ' +
-      'Use upcoming_events first if you do not know the id.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        event_id: { type: 'integer', description: 'Id of the event, from upcoming_events' },
-      },
-      required: ['event_id'],
-    },
-  },
-  {
-    name: 'cancel_registration',
-    description:
-      'Cancels the current user\'s registration for one event by its id and frees the seat. ' +
-      'Use my_registrations first if you do not know the id.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        event_id: { type: 'integer', description: 'Id of the event, from my_registrations' },
-      },
-      required: ['event_id'],
-    },
-  },
-  {
-    name: 'draft_event',
-    description:
-      'Turns a one-sentence event description into a draft with title, short summary and tags, ' +
-      'using the app\'s model feature. Nothing is saved: an organizer must review and create the ' +
-      'event in the app. Use it when the user wants help wording a new event.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        text: { type: 'string', description: 'One-sentence description of the event, up to 500 characters' },
-      },
-      required: ['text'],
-    },
-  },
+  ...project.definitions,
 ];
 
 // ---------------------------------------------------------------------------
@@ -169,88 +108,6 @@ function errorReply(id, code, message) {
 
 function send(reply) {
   process.stdout.write(JSON.stringify(reply) + '\n');
-}
-
-// Грешка, която инструментът връща като isError: true (а не протоколна грешка).
-class ToolError extends Error {}
-
-// Най-голямото число в колона integer в Postgres. По-голямо id не може да съществува.
-const MAX_DB_INT = 2147483647;
-
-function requirePositiveInt(value, name) {
-  if (!Number.isInteger(value) || value < 1 || value > MAX_DB_INT) {
-    throw new ToolError(`Полето ${name} трябва да е цяло число от 1 до ${MAX_DB_INT} (получено: ${JSON.stringify(value)}).`);
-  }
-  return value;
-}
-
-function formatDate(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso || 'без дата');
-  return d.toLocaleString('bg-BG', {
-    timeZone: 'Europe/Sofia',
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  });
-}
-
-function formatEvent(e) {
-  const parts = [`#${e.id} ${e.title}`, formatDate(e.starts_at), e.place || 'без място'];
-  if (e.club_name) parts.push(`клуб: ${e.club_name}`);
-  if (Number.isInteger(e.capacity)) {
-    const taken = Number.isInteger(e.registered_count) ? e.registered_count : 0;
-    parts.push(`свободни места: ${Math.max(e.capacity - taken, 0)}/${e.capacity}`);
-  }
-  return '- ' + parts.join(' | ');
-}
-
-// ---------------------------------------------------------------------------
-// Връзка с приложението: същите HTTP маршрути, които ползва и браузърът
-// ---------------------------------------------------------------------------
-
-async function api(method, route, body) {
-  if (!SESSION_TOKEN) {
-    throw new ToolError(
-      'Липсва MCP_TOKEN. Влез в приложението като обикновен потребител, вземи сесиен токен ' +
-      'и го задай като environment variable на MCP сървъра.'
-    );
-  }
-
-  let res;
-  try {
-    res = await fetch(APP_URL + route, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${SESSION_TOKEN}`,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (err) {
-    const why = err.name === 'TimeoutError' ? `няма отговор за ${TIMEOUT_MS} ms` : err.message;
-    throw new ToolError(`Приложението на ${APP_URL} не е достъпно (${why}). Пуснато ли е?`);
-  }
-
-  let data = null;
-  const raw = await res.text();
-  if (raw) {
-    try { data = JSON.parse(raw); } catch { data = null; }
-  }
-
-  if (!res.ok) {
-    const serverMsg = data && (data.error || data.message);
-    const fallback = {
-      400: 'Невалидни данни.',
-      401: 'Сесията е невалидна или изтекла. Вземи нов MCP_TOKEN.',
-      403: 'Нямаш права за това действие.',
-      404: 'Не е намерено.',
-      409: 'Действието е в конфликт с текущото състояние.',
-      429: 'Твърде много заявки. Опитай по-късно.',
-    }[res.status] || `Грешка от приложението (HTTP ${res.status}).`;
-    throw new ToolError(typeof serverMsg === 'string' && serverMsg ? serverMsg : fallback);
-  }
-  return data;
 }
 
 // ---------------------------------------------------------------------------
@@ -276,55 +133,7 @@ const handlers = {
     return found.map((l) => `Lecture ${l.number}: ${l.title}`).join('\n');
   },
 
-  async upcoming_events(args) {
-    const params = new URLSearchParams({ upcoming: '1' });
-    if (args.club_id !== undefined) params.set('club_id', String(requirePositiveInt(args.club_id, 'club_id')));
-    const limit = args.limit === undefined ? 10 : requirePositiveInt(args.limit, 'limit');
-    params.set('limit', String(Math.min(limit, 50)));
-
-    const events = await api('GET', `/api/events?${params}`);
-    if (!Array.isArray(events) || events.length === 0) return 'Няма предстоящи събития.';
-    return `Предстоящи събития (${events.length}):\n` + events.map(formatEvent).join('\n');
-  },
-
-  async my_registrations() {
-    const events = await api('GET', '/api/me/registrations');
-    if (!Array.isArray(events) || events.length === 0) return 'Не си записан за нито едно събитие.';
-    return `Записан си за (${events.length}):\n` + events.map(formatEvent).join('\n');
-  },
-
-  async register(args) {
-    const id = requirePositiveInt(args.event_id, 'event_id');
-    const data = await api('POST', `/api/events/${id}/registrations`);
-    const title = data && data.event && data.event.title ? `„${data.event.title}“` : `#${id}`;
-    return `Записан си за събитие ${title}.`;
-  },
-
-  async cancel_registration(args) {
-    const id = requirePositiveInt(args.event_id, 'event_id');
-    await api('DELETE', `/api/events/${id}/registrations/me`);
-    return `Записването ти за събитие #${id} е отменено.`;
-  },
-
-  async draft_event(args) {
-    const text = typeof args.text === 'string' ? args.text.trim() : '';
-    if (!text) throw new ToolError('Полето text е празно. Опиши събитието с едно изречение.');
-    if (text.length > 500) throw new ToolError('Описанието е над 500 символа. Съкрати го.');
-
-    const draft = await api('POST', '/api/events/draft', { text });
-    if (!draft || typeof draft.title !== 'string') {
-      throw new ToolError('Приложението върна неочакван отговор за черновата.');
-    }
-    const tags = Array.isArray(draft.tags) && draft.tags.length ? draft.tags.join(', ') : 'няма';
-    const source = draft.fallback ? ' (резервен вариант, без модел)' : '';
-    return (
-      `Чернова${source}:\n` +
-      `Заглавие: ${draft.title}\n` +
-      `Резюме: ${draft.summary || ''}\n` +
-      `Тагове: ${tags}\n\n` +
-      'Нищо не е записано. Организаторът трябва да прегледа и създаде събитието в приложението.'
-    );
-  },
+  ...project.handlers,
 };
 
 // ---------------------------------------------------------------------------
@@ -378,7 +187,8 @@ async function handle(msg) {
         return textResult(msg.id, await run(args), false);
       } catch (err) {
         if (err instanceof ToolError) return textResult(msg.id, err.message, true);
-        console.error(`[mcp] Неочаквана грешка в ${name}:`, err);
+        // Само вид и код: съобщението на грешка от базата може да повтаря стойности от аргументите.
+        console.error(`[mcp] Неочаквана грешка в tools/call id=${msg.id}: ${errorKind(err)}`);
         return textResult(msg.id, `Вътрешна грешка в ${name}. Виж stderr на сървъра.`, true);
       }
     }
@@ -390,32 +200,52 @@ async function handle(msg) {
 
 // ---------------------------------------------------------------------------
 // Четене на stdin ред по ред. Опашката пази реда на отговорите,
-// дори когато някой инструмент чака HTTP отговор.
+// дори когато някой инструмент чака базата или модела.
 // ---------------------------------------------------------------------------
+
+function errorKind(err) {
+  return [err && err.name, err && err.code].filter(Boolean).join(' ') || 'Error';
+}
+
+// В лога: само method и id. Аргументите (текстът на draft_event, имената на инструментите) — никога.
+function logRequest(msg) {
+  const method = msg && typeof msg.method === 'string' ? msg.method : '(без method)';
+  const id = msg && msg.id !== undefined ? ` id=${JSON.stringify(msg.id)}` : '';
+  console.error(`[mcp] <- ${method}${id}`);
+}
 
 const rl = readline.createInterface({ input: process.stdin, terminal: false });
 let queue = Promise.resolve();
 
 rl.on('line', (line) => {
   if (!line.trim()) return;
-  console.error(`[mcp] <- ${line}`);
 
   queue = queue.then(async () => {
     let msg;
     try {
       msg = JSON.parse(line);
     } catch {
+      console.error('[mcp] <- (невалиден JSON)');
       send(errorReply(null, -32700, 'Parse error'));
       return;
     }
+    logRequest(msg);
     try {
       const reply = await handle(msg);
       if (reply) send(reply);
     } catch (err) {
-      console.error('[mcp] Грешка при обработка:', err);
+      console.error(`[mcp] Грешка при обработка: ${errorKind(err)}`);
       if (isRequestMessage(msg)) send(errorReply(msg.id, -32603, 'Internal error'));
     }
   });
 });
 
-console.error(`[mcp] ${SERVER_INFO.name} ${SERVER_INFO.version} стартира. APP_URL=${APP_URL}, токен: ${SESSION_TOKEN ? 'зададен' : 'липсва'}`);
+// Клиентът затвори stdin: изчакваме текущите отговори и затваряме връзката с базата,
+// иначе отвореният pg.Pool държи процеса жив.
+rl.on('close', () => {
+  queue = queue.then(() => project.close()).catch((err) => {
+    console.error(`[mcp] Грешка при затваряне на базата: ${errorKind(err)}`);
+  });
+});
+
+console.error(`[mcp] ${SERVER_INFO.name} ${SERVER_INFO.version} стартира. Токен: ${HAS_TOKEN ? 'зададен' : 'липсва'}.`);

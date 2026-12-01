@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadConfig, ConfigError } = require('../src/config');
+const { loadConfig, ConfigError, readModelConfig, DEFAULT_MODEL } = require('../src/config');
 
 const URL = 'postgres://u:secret-pw@host/db';
 
@@ -123,4 +123,36 @@ test('config: Google без PUBLIC_BASE_URL е грешка (redirect URI се �
     () => loadConfig({ DATABASE_URL: URL, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's3cr3t-value' }),
     (err) => err instanceof ConfigError && /PUBLIC_BASE_URL/.test(err.message) && !err.message.includes('s3cr3t-value'),
   );
+});
+
+test('AC-19 config: без GEMINI_API_KEY model е null (приложението работи с резервната чернова)', () => {
+  assert.equal(loadConfig({ DATABASE_URL: URL }).model, null);
+  assert.equal(loadConfig({ DATABASE_URL: URL, GEMINI_API_KEY: '  ', MODEL_NAME: 'gemini-2.5-pro' }).model, null);
+});
+
+test('AC-19 config: с ключ и без MODEL_NAME моделът е gemini-2.5-flash (замразен)', () => {
+  assert.equal(DEFAULT_MODEL, 'gemini-2.5-flash');
+  const c = loadConfig({ DATABASE_URL: URL, GEMINI_API_KEY: ' key-value ' });
+  assert.deepEqual(c.model, { apiKey: 'key-value', modelName: 'gemini-2.5-flash' });
+  assert.ok(Object.isFrozen(c.model));
+});
+
+test('AC-19 config: MODEL_NAME сменя модела без промяна в кода', () => {
+  const c = loadConfig({ DATABASE_URL: URL, GEMINI_API_KEY: 'k', MODEL_NAME: ' gemini-2.5-flash-lite ' });
+  assert.equal(c.model.modelName, 'gemini-2.5-flash-lite');
+});
+
+test('AC-19 config: MODEL_NAME с непозволени знаци е грешка, без ключа в съобщението', () => {
+  for (const name of ['../x', 'a b', 'm?key=1']) {
+    assert.throws(
+      () => loadConfig({ DATABASE_URL: URL, GEMINI_API_KEY: 'k3y-value', MODEL_NAME: name }),
+      (err) => err instanceof ConfigError && /MODEL_NAME/.test(err.message) && !err.message.includes('k3y-value'),
+    );
+  }
+});
+
+test('AC-19 readModelConfig: същото правило за MCP сървъра (без DATABASE_URL); грешка -> ConfigError', () => {
+  assert.equal(readModelConfig({}), null);
+  assert.deepEqual(readModelConfig({ GEMINI_API_KEY: 'k' }), { apiKey: 'k', modelName: 'gemini-2.5-flash' });
+  assert.throws(() => readModelConfig({ GEMINI_API_KEY: 'k', MODEL_NAME: 'a b' }), ConfigError);
 });

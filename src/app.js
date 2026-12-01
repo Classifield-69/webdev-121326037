@@ -9,6 +9,8 @@ const { createGoogleClient, GOOGLE_CALLBACK_PATH } = require('./auth/google');
 const { createClubService } = require('./services/clubService');
 const { createEventService } = require('./services/eventService');
 const { createRegistrationService } = require('./services/registrationService');
+const { createDraftService } = require('./services/draftService');
+const { createGeminiClient } = require('./model/geminiClient');
 const { createAuthRouter } = require('./routes/auth');
 const { createClubsRouter } = require('./routes/clubs');
 const { createEventsRouter } = require('./routes/events');
@@ -20,14 +22,18 @@ const googleFromConfig = (config) => (config.google
   ? createGoogleClient({ ...config.google, redirectUri: `${config.publicBaseUrl}${GOOGLE_CALLBACK_PATH}` })
   : null);
 
+// Клиентът за модела от конфигурацията, или null без GEMINI_API_KEY (тогава — резервна чернова).
+const modelFromConfig = (config) => (config.model ? createGeminiClient(config.model) : null);
+
 // Сглобява приложението, без да слуша порт: server.js слуша, тестовете ползват порт 0.
 // Сервизите се правят тук от db; базата се пита едва при първата заявка, която я иска.
-// Тестовете подават фалшив google клиент; иначе се прави от config.
-function createApp({ config, db, google = googleFromConfig(config) }) {
+// Тестовете подават фалшиви google и model клиенти; иначе се правят от config.
+function createApp({ config, db, google = googleFromConfig(config), model = modelFromConfig(config) }) {
   const auth = createAuthService(db);
   const clubs = createClubService(db);
   const events = createEventService(db);
   const registrations = createRegistrationService(db);
+  const drafts = createDraftService(db, { model });
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
@@ -40,7 +46,7 @@ function createApp({ config, db, google = googleFromConfig(config) }) {
   app.use('/api/auth', createAuthRouter({ auth, config, google }));
   // requireUser дава само 401; 403 идва от сервизите (изискване 10).
   app.use('/api/clubs', requireUser, createClubsRouter({ clubs }));
-  app.use('/api/events', requireUser, createEventsRouter({ events, registrations }));
+  app.use('/api/events', requireUser, createEventsRouter({ events, registrations, drafts }));
   app.use('/api/me', requireUser, createMeRouter({ registrations }));
   app.use('/api', notFound);
 

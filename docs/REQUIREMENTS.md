@@ -28,8 +28,8 @@
 | Записване и отписване от събитие | [~] | `src/services/registrationService.js`, `src/routes/events.js`, `src/routes/me.js` | API: AC-6, AC-11 в `test/services/registrationService.test.js` и `test/routes/registrations.test.js`; бутоните в UI — D |
 | Пълно събитие отказва записване (с четимо съобщение) | [x] | `src/services/registrationService.js` | AC-7: 409 „Събитието е пълно.“ без нов ред; AC-8 при надпревара (`npm run test:pg`); показване в UI — D (AC-17) |
 | Registrations като много-към-много users ↔ events | [x] | `migrations/004_registrations.sql`, `src/data/registrations.js`, `src/services/registrationService.js` | PK (user_id, event_id); AC-6/8/11; 23505 → 409 „Вече си записан…“ |
-| Функция с модел (плакат или текст) по описанието горе | [ ] | | |
-| MCP: upcoming_events, my_registrations, register, cancel_registration, read_poster | [ ] | | |
+| Функция с модел (плакат или текст) по описанието горе | [~] | `src/model/geminiClient.js`, `src/services/draftService.js`, `src/services/draftFallback.js`, `POST /api/events/draft` | Текстовият вариант: API и MCP — AC-19 (фалшив клиент); истинско извикване — от автора; поле „Предложи“ в `event-form.html` — D |
+| MCP: upcoming_events, my_registrations, register, cancel_registration, read_poster | [x] | `mcp-server/tools.js`; `read_poster` е заменен с `draft_event` (SPEC.md Project option) | AC-13, AC-14 в `test/mcp/tools.test.js` и `test/mcp/server.test.js`; `check.mjs` 12/12. Ръчно от Claude Code — от автора |
 
 ---
 
@@ -59,20 +59,20 @@
 ## Функция с модел
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 11 | Една функция с модел; изборът и причината са в SPEC.md | [ ] | | |
-| 12 | Извикването на модела е извън HTTP слоя | [ ] | | |
-| 13 | Таймаут и резервен вариант; работи без ключ, при спрял доставчик и при изчерпан лимит (429) | [ ] | | |
-| 14 | Отговорът на модела се проверява, преди да се покаже | [ ] | | |
-| 15 | Тества се с фалшив клиент, без реално извикване | [ ] | | |
-| 16 | SPEC.md описва кои потребителски данни напускат приложението (вкл. логове) | [ ] | | |
+| 11 | Една функция с модел; изборът и причината са в SPEC.md | [x] | SPEC.md „The model feature“ (Model, Why Gemini, Input, Output, When it fails, Logs, Third party), Project option | `node checks/ex2.mjs` 32/32 (2026-12-01); причината (безплатен ключ, JSON по схема с `enum` за таговете, български, REST без SDK) и отхвърлените варианти (Claude/OpenAI, Ollama) са в SPEC.md, написани по одобрение на автора |
+| 12 | Извикването на модела е извън HTTP слоя | [x] | `src/model/geminiClient.js` (единственият файл с доставчика) ← `src/services/draftService.js`; `src/routes/events.js` само вика `drafts.draft` | `checks/ex3.mjs` „the model call lives outside the HTTP layer“ — ok; в `src/routes/` няма име на доставчик |
+| 13 | Таймаут и резервен вариант; работи без ключ, при спрял доставчик и при изчерпан лимит (429) | [x] | `src/model/geminiClient.js` (`AbortSignal.timeout`, 10 s за заглавките и тялото), `src/services/draftFallback.js`, `src/services/draftService.js` | AC-19: без ключ, таймаут (и спряло тяло), 429, HTTP грешка, мрежа, невалиден JSON → source fallback (`test/model/geminiClient.test.js`, `test/services/draftService.test.js`, `test/routes/drafts.test.js`, `test/model/fromConfig.test.js` с капан за `fetch`); мутация „без signal“ → 3 теста падат. Истинско извикване — от автора |
+| 14 | Отговорът на модела се проверява, преди да се покаже | [x] | `src/services/draftService.js` (`checkOutput`) | AC-19: тагове само от `tags` (главни букви, повторения, най-много 5), заглавие до 120 и резюме до 280 знака, грешна форма → резервна чернова; мутации „без проверка срещу tags“ и „без лимит 5“ → тестовете падат |
+| 15 | Тества се с фалшив клиент, без реално извикване | [x] | `createGeminiClient({ fetch })`, `createDraftService(db, { model })`, `createApp({ model })`, `startApp({ model })` | Всички тестове подават фалшив `fetch` или модел; единственият тест с истинския клиент от config подменя глобалния `fetch` и проверява, че нищо не излиза извън 127.0.0.1 |
+| 16 | SPEC.md описва кои потребителски данни напускат приложението (вкл. логове) | [x] | SPEC.md „The model feature“ (Input, Logs, Third party) | Към доставчика отива само „Разрешени тагове + Описание“ (`test/model/geminiClient.test.js`); логът при отказ е без описанието (`test/services/draftService.test.js`); stderr на MCP е без аргументи и без токен (`test/mcp/server.test.js`) |
 
 ## MCP сървър
 | # | Изискване | Статус | Къде | Проверка |
 |---|---|---|---|---|
-| 17 | Собствен MCP сървър над данните на проекта, развит от Упражнение 1 | [ ] | | |
-| 18 | Поне 3 инструмента освен двата от Упр. 1; всеки с описание ≥ 20 знака | [ ] | | |
-| 19 | Всеки инструмент вика същата сервизна функция като съответния HTTP route | [ ] | | |
-| 20 | Сървърът действа като един потребител с обикновен сесиен токен, никога като администратор | [ ] | | |
+| 17 | Собствен MCP сървър над данните на проекта, развит от Упражнение 1 | [x] | `mcp-server/server.js` (протоколът от Упр. 1), `mcp-server/tools.js` (проектните инструменти), `.mcp.json` | `node mcp-server/check.mjs -- npm run --silent mcp` 12/12, с `.env` и без него (както в CI); `test/mcp/server.test.js` пуска истинския процес по stdio. Ръчно от Claude Code — от автора |
+| 18 | Поне 3 инструмента освен двата от Упр. 1; всеки с описание ≥ 20 знака | [x] | `mcp-server/tools.js`: upcoming_events, my_registrations, register, cancel_registration, draft_event | `test/mcp/tools.test.js` „всеки проектен инструмент има описание ≥ 20 знака…“; `check.mjs` „every tool has a real description“ |
+| 19 | Всеки инструмент вика същата сервизна функция като съответния HTTP route | [x] | `mcp-server/tools.js` → `eventService.listUpcoming`, `registrationService.listMine`/`register`/`cancel`, `draftService.draft` (таблицата „Маршрути“ в docs/PLAN.md) | AC-13: HTTP и MCP върху една база дават едно и също изречение; `checks/ex3.mjs` „the MCP tools call the service layer“ — ok, в `mcp-server/` няма SQL; мутация „ServiceError не става ToolError“ → 5 теста падат |
+| 20 | Сървърът действа като един потребител с обикновен сесиен токен, никога като администратор | [x] | `authService.findSessionByToken` (същата като за `sid`), `scripts/mcp-token.js` (`authService.login`) | AC-14: само своите записвания; липсващ, невалиден, изтекъл токен и токен след изход → „Невалиден MCP токен.“; няма админ колона, роля или инструмент; мутация „без проверка на токена“ → 3 теста падат |
 
 ## Интерфейс
 | # | Изискване | Статус | Къде | Проверка |

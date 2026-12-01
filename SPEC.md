@@ -12,7 +12,7 @@
 - Организаторът на клуб създава и редактира събития с ограничен капацитет.
 - Членът вижда предстоящите събития с броя свободни места.
 - Членът се записва и отписва с едно действие; пълно, започнало или вече записано събитие отказва записване с четимо изречение, и правилото важи еднакво за HTTP и MCP.
-- Организаторът превръща едноредово описание в чернова (заглавие, резюме, тагове) чрез Claude, преглежда я и чак тогава записва; без модела приложението работи с детерминистична чернова.
+- Организаторът превръща едноредово описание в чернова (заглавие, резюме, тагове) чрез Gemini, преглежда я и чак тогава записва; без модела приложението работи с детерминистична чернова.
 - Едни и същи сервизни правила стоят зад REST API, уеб интерфейса и собствения MCP сървър.
 - Приложението е разгърнато на публичен https адрес (Render + Neon), а CI пази тестовете, покритието и спецификацията зелени. 
 ## Non-goals
@@ -31,9 +31,12 @@
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
 - Model: Gemini (`MODEL_NAME`, по подразбиране gemini-2.5-flash) през REST API с ключ `GEMINI_API_KEY`; извиква се само от `src/services/draftService.js` чрез `src/model/geminiClient.js`.
+- Why Gemini: безплатен ключ от AI Studio без карта, достатъчен за курсов проект; JSON изход по схема (`responseSchema`), в която таговете са изброени като `enum` от таблицата `tags`, така че моделът по-рядко връща непознат таг; добър български; вика се през REST с вградения `fetch`, без SDK и без нова зависимост. Отхвърлени: Claude и OpenAI — платен ключ; локален модел (Ollama) — не се побира в 512 MB на Render Free. Цената на безплатния план е описана в „Third party“.
 - Input: едноредовото описание, което организаторът пише (до 300 знака), и списъкът с разрешени тагове от таблицата `tags`. Към доставчика не се праща нищо друго: нито имейл, нито име, нито данни за записвания.
 - Output: чернова в JSON по схема — заглавие, резюме и до 5 тага. Таговете се проверяват срещу `tags`, а непознатите се махат; заглавие и резюме се режат до лимитите на формата. Нищо не се записва: организаторът преглежда черновата и чак тогава натиска „Запази“.
 - When it fails: при липсващ ключ, таймаут (10 s), 429, грешка на доставчика или невалиден JSON се връща детерминистичната резервна чернова (заглавие от първите думи на описанието, резюме = описанието, тагове по ключови думи от `tags`); екранът казва, че черновата е без модела. Приложението работи и без модела.
+- Logs: в логовете влизат само видът на грешката и времето за отговор; текстът на описанието не се записва нито в приложението, нито в MCP сървъра (MCP пише в stderr само method и id на заявката).
+- Third party: в безплатния план на Gemini API Google може да ползва изпратеното съдържание за подобряване на продуктите си. Приет риск, защото се праща само текстът, който организаторът сам пише за публично събитие, и списъкът с тагове — без лични данни за потребители.
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
@@ -65,7 +68,16 @@
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
-Слоеве: src/routes/* (HTTP: чете заявката, превежда резултат/грешка в статус) → src/services/* (правила и права, не знаят за HTTP/MCP) → src/data/* (единственото място със SQL) → PostgreSQL. mcp-server/tools.js вика същите src/services/*. Моделът е в src/model/geminiClient.js (единственият файл, който назовава доставчика) и се вика само от src/services/draftService.js.
+- Слоеве: `src/routes/*` (HTTP: чете заявката, превежда резултат или грешка в статус) → `src/services/*` (правила и права, не знаят за HTTP и MCP) → `src/data/*` (единственото място със SQL) → PostgreSQL. `mcp-server/tools.js` вика същите `src/services/*`. Моделът е в `src/model/geminiClient.js` и се вика само от `src/services/draftService.js`.
+- Една заявка през всички слоеве — `POST /api/events/42/registrations` (AC-7):
+  1. `src/app.js` → `src/middleware/requireJson.js` (415 без JSON) → `src/middleware/session.js` `loadUser`: бисквитката `sid` → `authService.findSessionByToken` → `src/data/sessions.js` (SHA-256 на токена) → `req.user`; `requireUser` дава 401.
+  2. `src/routes/events.js`: `toId` от `src/routes/params.js` превръща „42“ в число и вика `registrationService.register(req.user, 42)`.
+  3. `src/services/registrationService.js`: в една транзакция (`db.tx` от `src/data/db.js`) `events.lockById` (`SELECT … FOR UPDATE`) → `memberships.findRole` → започнало? → `registrations.exists` → `registrations.countForEvent` ≥ capacity → `ServiceError` от вид `conflict` с „Събитието е пълно.“
+  4. `src/middleware/errors.js` превръща вида `conflict` в 409 и `{ "error": "Събитието е пълно." }`.
+  5. Същата заявка през MCP: `mcp-server/server.js` → `tools.js` `register` → `findSessionByToken(MCP_TOKEN)` → същата `registrationService.register` → `ServiceError` става `isError: true` със същото изречение (AC-13).
+- Къде кодът не следва слоевете:
+  - `scripts/make-organizer.js` вика направо `src/data/memberships.js` `makeOrganizer`, без сервиз и без проверка на права: първия организатор го назначава авторът с достъп до базата, защото няма администраторска роля. Няма HTTP или MCP път дотам.
+  - Едно правило живее в слоя с данни: `free_seats` (capacity минус броя записвания) се смята в SQL в `src/data/events.js`, за да е еднакво за списъка, за HTTP и за MCP.
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
@@ -101,6 +113,9 @@
 - [AC-16] При ширина 380, 768 и 1280 px нито един екран няма хоризонтално превъртане (проверено в DevTools, записано в docs/UI.md); тест проверява, че всяка страница има viewport meta, lang="bg" и смислен <title>.
 - [AC-17] Показва се всяка грешка на екрана.
 
+### Slice 7: Чернова с модел
+- [AC-19] Без GEMINI_API_KEY, при таймаут или 429 POST /api/events/draft → 200 с source "fallback", а таговете са само от tags.
+
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -119,11 +134,12 @@
 | AC-11 | `test/services/registrationService.test.js` „AC-11 отписване -> редът изчезва…“, „AC-11 отписване без записване…“, „AC-11 отписване от започнало…“; `test/routes/registrations.test.js` „AC-11 DELETE …/registrations/me -> 204…“, „AC-11 отписване без записване -> 404…“ |
 | AC-12 | `test/services/eventService.test.js` „AC-12 организатор създава събитие…“, „AC-12 описание и тагове не са задължителни…“, „AC-12 член на клуба, чужд потребител…“, „AC-12 липсващ клуб…“, „AC-12 невалидни полета…“, „AC-12 таговете се приемат…“; `test/routes/events.test.js` „AC-12 POST /api/events от организатор…“, „AC-12 POST /api/events: член -> 403…“ |
 | AC-18 | `test/services/eventService.test.js` „AC-18 организатор редактира всички полета…“, „AC-18 частична редакция…“, „AC-18 член или организатор на друг клуб…“, „AC-18 капацитет под броя…“, „AC-18 редакция: липсващо събитие…“, „AC-18 започнало събитие…“; `test/routes/events.test.js` „AC-18 PATCH /api/events/:id…“ |
-| AC-13 | — (C4) |
-| AC-14 | — (C4) |
+| AC-13 | `test/mcp/tools.test.js` „AC-13 MCP register за пълно събитие -> ToolError (isError: true) със същото изречение като HTTP 409“, „AC-13 останалите откази на register…“, „AC-13 register и cancel_registration през MCP…“, „AC-13 event_id, който не е цяло число…“ |
+| AC-14 | `test/mcp/tools.test.js` „AC-14 my_registrations връща само записванията на потребителя на MCP_TOKEN“, „AC-14 липсващ MCP_TOKEN…“, „AC-14 невалиден токен…“, „AC-14 изтекъл токен…“, „AC-14 токенът е обикновена сесия: след изход през HTTP…“, „AC-14 няма администраторска роля…“; `test/mcp/server.test.js` „AC-14 server.js без MCP_TOKEN: … isError: true“, „AC-14 server.js с токен, но без DATABASE_URL: … stderr има само method/id“ |
 | AC-15 | — (D) |
 | AC-16 | `test/public-pages.test.js` „AC-16 всяка страница в public/ има viewport meta, lang=…“ |
 | AC-17 | — (D) |
+| AC-19 | `test/services/draftService.test.js` „AC-19 без модел (няма GEMINI_API_KEY) -> резервна чернова…“, „AC-19 таймаут, 429 и грешка на доставчика -> резервна чернова…“, „AC-19 таговете от модела се проверяват срещу tags…“, „AC-19 грешен отговор на модела…“, „AC-19 член, който не е организатор…“ и др.; `test/services/draftFallback.test.js` „AC-19 резервна чернова: …“; `test/model/geminiClient.test.js` „AC-19 429 от доставчика…“, „AC-19 доставчик, който не отговаря…“ и др.; `test/routes/drafts.test.js` „AC-19 таймаут или 429 от модела -> 200 с source "fallback"…“, „AC-19 с ключ в config и спрял доставчик…“; `test/config.test.js` „AC-19 config: …“ |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -131,3 +147,4 @@
 - AC-8 е преосмислен: тест с две „едновременни“ заявки в PGlite минава винаги, защото PGlite сериализира транзакциите. Доказателството е `npm run test:pg` с две `pg` връзки срещу Neon клон `test`, а CI не го пуска.
 - Агентът добави правила, които спецификацията не казваше: започнало събитие не се редактира и от него не се отписва (409), отписване без записване дава 404, организаторът също може да се запише, редът на проверките при записване е 404 → 403 → започнало → вече записан → пълно. Приети от автора и записани в docs/PLAN.md.
 - AC-18 (редакция) е добавен, защото описанието на темата в курса изисква организаторите да създават и редактират събития, а AC-12 покриваше само създаването.
+- Фаза C (модел + MCP, 2026-12-01): AC-13, AC-14 и новият AC-19 минават. Агентът добави правила, които спецификацията не казваше: правата за чернова се проверяват преди описанието (403 преди 400, както в eventService); резервното резюме се реже до 280 знака на граница на дума, защото описанието може да е 300, а резюмето в events е до 280; MCP проверява токена при всяко извикване, затова изтекла или изтрита сесия спира веднага; `upcoming_events` и `my_registrations` показват само предстоящите събития. Истинско извикване на Gemini не е правено от агента — проверява го авторът.

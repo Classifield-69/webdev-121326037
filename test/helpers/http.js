@@ -6,9 +6,10 @@ const { createApp } = require('../../src/app');
 
 const config = Object.freeze({ databaseUrl: 'postgres://unused/db', port: 3000, isProduction: false });
 
-async function startApp() {
+// model: фалшив клиент за модела (undefined -> от config, т.е. без модел). config: допълнения към тестовия config.
+async function startApp({ model, config: extra = {} } = {}) {
   const { db, close } = await newTestDb();
-  const server = createApp({ config, db }).listen(0, '127.0.0.1');
+  const server = createApp({ config: { ...config, ...extra }, db, model }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
 

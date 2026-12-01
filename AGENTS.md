@@ -20,7 +20,8 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - Docker: `docker build -t webdev .` и `docker run --rm -p 3000:3000 --env-file .env webdev` (при старт: migrate → seed → server; `NODE_ENV=production`)
 - Разгръщане: Render Free (Docker, Frankfurt), база — Neon клон `production`; адресът е `liveUrl` в `course.json`; проверка `node checks/ex4.mjs`
 - Тайни в историята: `npm run secrets:history` (търси стойностите от `.env` във всеки commit; печата само имена и брой, изход 1 при съвпадение) и gitleaks: `docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.21.2 git /repo --redact --no-banner -v`
-- MCP server: 
+- MCP server: `npm run mcp` (зарежда `.env`: `MCP_TOKEN`, `DATABASE_URL`, `GEMINI_API_KEY`); проверка `node mcp-server/check.mjs -- npm run --silent mcp`; в Claude Code — `.mcp.json` (сървър `club-events`)
+- MCP токен: `npm run mcp-token -- <имейл>` (пита паролата скрито, вика `authService.login`, печата `MCP_TOKEN=…` веднъж; сесия от 7 дни в базата от `DATABASE_URL`)
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
@@ -45,16 +46,17 @@ rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL.
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
 - HTTP: `src/app.js`, `src/middleware/` (`errors.js`, `session.js`, `requireJson.js`), `src/routes/` (`auth.js` — локален вход и `/api/auth/google`, `/api/auth/google/callback`, `clubs.js`, `events.js` — събития и записвания, `me.js`, `params.js` — низ → число без отказ)
-- Services: `src/services/` (`errors.js`, `validate.js` — `isId`/`requireUser`, `passwords.js`, `authService.js`, `clubService.js`, `eventService.js`, `registrationService.js`); всеки сервиз се прави с `createXService(db)` в `src/app.js`; правилата с време получават `now` отвън
+- Services: `src/services/` (`errors.js`, `validate.js` — `isId`/`requireUser`, `passwords.js`, `authService.js`, `clubService.js`, `eventService.js`, `registrationService.js`, `draftService.js` — чернова с модел, `draftFallback.js` — резервната чернова); всеки сервиз се прави с `createXService(db)` в `src/app.js`; правилата с време получават `now` отвън
 - Вход с Google: `src/auth/google.js` — единственото място с адресите на Google (authorization code + PKCE, проверка на `iss`/`aud`/`exp`); правилата за свързване са в `authService.signInWithGoogle`. Не е в `src/routes/` заради `checks/ex3.mjs`. Тестовете подават фалшив клиент на `createApp({ google })`.
 - Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`, `users.js`, `sessions.js`, `identities.js`, `clubs.js`, `memberships.js`, `events.js`, `tags.js`, `registrations.js`); `free_seats` се смята в SQL в `events.js`, `events.lockById` (`FOR UPDATE`) е общото заключване за записване и смяна на капацитета
-- Тестови помощници: `test/helpers/` (`testDb.js`, `fixtures.js` — данни направо със SQL, `http.js` — app на порт 0 + fetch с `sid`)
+- Модел: `src/model/geminiClient.js` — единственото място с доставчика; вика се само от `draftService`
+- Тестови помощници: `test/helpers/` (`testDb.js`, `fixtures.js` — данни направо със SQL, `http.js` — app на порт 0 + fetch с `sid`; `startApp({ model, config })`)
 - База: PostgreSQL (Neon); схемата е в `migrations/`
-- MCP: `mcp-server/` (`tools.js` — Фаза 6)
+- MCP: `mcp-server/server.js` (протоколът и инструментите от Упр. 1; stderr — само `method` и `id`), `mcp-server/tools.js` (петте проектни инструмента → `src/services/`; токенът през `authService.findSessionByToken` при всяко извикване; връзката с базата — лениво)
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file: 
+- The provider is named in exactly one file: `src/model/geminiClient.js` (Gemini през REST, ключ в заглавката `x-goog-api-key`, `thinkingBudget: 0`). Тестовете на HTTP слоя не го импортират, иначе `checks/ex3.mjs` ги брои за „model call in the HTTP layer“.
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.

@@ -15,6 +15,7 @@
 | Модел | Gemini (`MODEL_NAME`, ключ `GEMINI_API_KEY`) през REST с вградения `fetch` | Безплатен ключ от AI Studio, JSON изход по схема |
 | MCP | `read_poster` от темата се заменя с `draft_event` | Проектът прави текстовия вариант, не образния; отклонението се записва в `SPEC.md` |
 | MCP достъп до данните | Инструментите импортират `src/services/` (вариант B), а не викат HTTP API-то | Изискване 19 се изпълнява буквално (същата функция), изискване 20 — без нов Bearer вход в API-то; тестове с PGlite без мрежа. Отхвърлен: HTTP клиент (вариант A) — изисква промяна на auth правило и покрива 19 само косвено. Решение на автора, 2026-11-30 |
+| Фаза C (2026-12-01) | `MODEL_NAME` по подразбиране gemini-2.5-flash, `thinkingBudget: 0`, ключ в `x-goog-api-key`, тагове като `enum` в схемата; `MCP_TOKEN` от `npm run mcp-token -- <имейл>` (`authService.login`, 7 дни, обикновена сесия; за акаунт само с Google — `sid` от DevTools); `npm run mcp` зарежда `.env`, връзката с базата е лениво; регистрация в Claude Code с `.mcp.json` (`.vscode`/`.gemini` без `env`, иначе празна стойност от редактора бие `.env`); резервното резюме се реже до 280 знака на граница на дума; `POST /api/events/draft` → 200 `{ draft, source }`, 400/401/403; MCP описание до 300 знака; агентът не вика модела | Решения на автора т. 1–8, 2026-12-01; SPEC: Goals „чрез Gemini“, Logs, Third party, AC-19 |
 | MCP лог в stderr | Само `method` и `id` на заявката; без аргументи | Текстът на `draft_event` не напуска процеса; съвпада с AGENTS.md. Решение на автора, 2026-11-30 (отменя предишното). Промяната в `mcp-server/server.js` я прави агентът във Фаза C по изрично възлагане на автора |
 | Покритие | Два гейта: 100% за `src/services/**` (редове, функции, разклонения) и ≥ 80% за `src/**` (редове, разклонения); `npm run coverage` пуска и двата | Както в `checks/ex4.mjs`, `AGENTS.md` и CI. Решение на автора, 2026-11-30 |
 | Хеш на сесийния токен | SHA-256 в hex на 32 случайни байта; без HMAC; SESSION_SECRET махнат от `.env.example` | 256 бита ентропия не се налучкват и без тайна; без нова тайна за сървъра и MCP; смяна на тайна не обезсилва всички сесии. Решение на автора, 2026-11-30 |
@@ -39,7 +40,7 @@
 | 2 | База и миграции | 2–3 | Агентът | ✔ готово: миграции 001–004, `src/data/db.js`, `migrate.js`, `seed.js` | 2, 4 | — |
 | A | Сервизи, REST, локален вход | 2–3 | Агентът | **A1** `src/services/errors.js` + скриптове `coverage:services` (100% редове/функции/разклонения), `coverage:all` (80% редове/разклонения), `coverage` (двата) + Traceability за AC-1…18 · **A2** `authService` (scrypt, сесии с хеширан токен в `sid`), `/api/auth/*`, middleware за сесията дава само 401 (`req.user`, `requireUser`); 403 идва от сервизите (изискване 10) (AC-1, 3, 4) · **A3** `clubService`, `eventService`: списък, създаване, редакция (AC-2, 12, 18) · **A4** `registrationService` в транзакция с `SELECT … FOR UPDATE` (AC-6…11; AC-8 с две `pg` връзки срещу Neon клон `test`) | 2, 3, 7, 10, 29; тема (роли, капацитет, записване, пълно събитие) | 2 |
 | B | Разгръщане + Google | 4 | Агентът; акаунтите и тайните — авторът | **B1** `Dockerfile` (`node:22-alpine`), `.dockerignore`, Render Free (Frankfurt, миграции при старт), Auto-Deploy „After CI Checks Pass“, `course.json` `liveUrl` · **B2** Google OAuth в `src/auth/google.js` (не в `src/routes/` заради `checks/ex3.mjs`), свързване само при `email_verified=true` (AC-5) · **B3** умишлено счупен гейт → червен CI → поправка · **B4** търсене на тайни в историята; данните оцеляват след redeploy | 5, 6, 8, 9 | 1 |
-| C | Модел + MCP | 3 | Агентът; протоколният код — авторът (с изключение на лога, виж „Решения“) | **C1** детерминистичен fallback · **C2** `src/model/geminiClient.js` (`AbortSignal.timeout`, JSON схема), `draftService` проверява срещу `tags`; тестове с фалшив клиент и капан за `fetch`; **питам преди първото реално извикване** · **C3** `POST /api/events/draft` · **C4** `mcp-server/tools.js` → `src/services/`, `findSessionByToken`, ленива връзка, stderr само `method`/`id` (AC-13, 14) | 11–20; тема (модел, MCP) | 2 |
+| C | Модел + MCP | 3 | Агентът; протоколният код — авторът (с изключение на лога, виж „Решения“) | ✔ готово 2026-12-01 (без истинско извикване на модела и без ръчна проверка от Claude Code — авторът). **C1** детерминистичен fallback · **C2** `src/model/geminiClient.js` (`AbortSignal.timeout`, JSON схема), `draftService` проверява срещу `tags`; тестове с фалшив клиент и капан за `fetch`; **питам преди първото реално извикване** · **C3** `POST /api/events/draft` · **C4** `mcp-server/tools.js` → `src/services/`, `findSessionByToken`, ленива връзка, stderr само `method`/`id` (AC-13, 14) | 11–20; тема (модел, MCP) | 2 |
 | D | Интерфейс | 3–4 | Агентът | `tokens.css` (светла/тъмна тема), 5 екрана, `api.js`, `state.js` (четирите състояния), `aria-live`, `:focus-visible`, цели ≥ 44 px, „Моделът мисли…“; `docs/UI.md` и снимки (AC-6 без презареждане, AC-15…17) | 21–26 | 2 |
 | E | Финал и защита | 5 | Авторът, агентът помага | `READINESS.md`, `node checks/ex3.mjs`/`ex5.mjs`/`project.mjs`, `REVIEW.md`, `test(Rn)`/`fix(Rn)`, `DEFENSE.md` | 27, 28, 30 | 1 |
 
@@ -57,7 +58,7 @@
 | `PATCH /api/events/:id` | `eventService.update(user, eventId, data)` | — | организатор на клуба на събитието | AC-18 |
 | `GET /api/clubs` | `clubService.list(user)` | — | вписан | — |
 | `POST /api/clubs/:id/members` | `clubService.join(user, clubId)` | — | вписан | — (нужно за AC-6/10) |
-| `POST /api/events/draft` | `draftService.draft(user, text)` | `draft_event` | решава авторът в SPEC | — |
+| `POST /api/events/draft` | `draftService.draft(user, text)` | `draft_event` | организатор на поне един клуб | AC-19 |
 
 - Тяло на грешка: `{ "error": "<изречение>" }`, без stack trace; MCP показва същото изречение (AC-13).
 - Отговорите са с обвивка: `{ events }`, `{ event }`, `{ clubs }`, `{ club }`.
@@ -70,23 +71,23 @@
 
 ## Задачи за Фаза C от ревюто на `mcp-server/server.js` (2026-11-30)
 До Фаза C петте проектни инструмента остават в `server.js` като HTTP клиент (`api()`); протоколният код не се мести.
-- [ ] Преместване на `upcoming_events`, `my_registrations`, `register`, `cancel_registration`, `draft_event` в `mcp-server/tools.js`; всеки вика функция от `src/services/` (същата като route-а). `server.js` пази само протокола и инструментите от Упр. 1.
-- [ ] Махане на `api()`, `fetch`, `APP_URL` и `MCP_TIMEOUT_MS`. С това отпадат т. 2 от ревюто (Bearer заглавка, която API-то не приема) и т. 10 (токен по `http://` към външен хост).
-- [ ] `authService.findSessionByToken(token)` — същата функция, която ползва cookie middleware-ът; MCP сървърът действа като потребителя на `MCP_TOKEN`.
-- [ ] Липсващ, невалиден или изтекъл токен → `isError: true` с текст „Невалиден MCP токен.“ (AC-14, т. 4 от ревюто).
-- [ ] Свободните места идват готови от сервиза (`free_seats`); MCP и UI само ги показват (т. 7 от ревюто, AC-2).
-- [ ] `draft_event` проверява ролята така, както е решено в колоната „Who may call it“ в `SPEC.md` (т. 8 от ревюто; решава авторът).
-- [ ] Ленива връзка с базата, за да минава CI conformance без `DATABASE_URL`.
-- [ ] `MAX_DB_INT` в MCP трябва да съвпада с типа на `id` от миграциите (сега `integer`); същата граница се проверява и в route-а/сервиза — MCP проверката е само първа линия.
-- [ ] stderr логът в `server.js` пише само `method` и `id` на заявката, без аргументи (т. 5 от ревюто; решение на автора, прави го агентът).
-- [ ] Тестове с AC-13 и AC-14 в заглавието (PGlite, без мрежа).
+- [x] Преместване на `upcoming_events`, `my_registrations`, `register`, `cancel_registration`, `draft_event` в `mcp-server/tools.js`; всеки вика функция от `src/services/` (същата като route-а). `server.js` пази само протокола и инструментите от Упр. 1.
+- [x] Махане на `api()`, `fetch`, `APP_URL` и `MCP_TIMEOUT_MS`. С това отпадат т. 2 от ревюто (Bearer заглавка, която API-то не приема) и т. 10 (токен по `http://` към външен хост).
+- [x] `authService.findSessionByToken(token)` — същата функция, която ползва cookie middleware-ът; MCP сървърът действа като потребителя на `MCP_TOKEN`.
+- [x] Липсващ, невалиден или изтекъл токен → `isError: true` с текст „Невалиден MCP токен.“ (AC-14, т. 4 от ревюто).
+- [x] Свободните места идват готови от сервиза (`free_seats`); MCP и UI само ги показват (т. 7 от ревюто, AC-2).
+- [x] `draft_event` проверява ролята така, както е решено в колоната „Who may call it“ в `SPEC.md` (т. 8 от ревюто; решава авторът).
+- [x] Ленива връзка с базата, за да минава CI conformance без `DATABASE_URL`.
+- [x] `MAX_DB_INT` в MCP трябва да съвпада с типа на `id` от миграциите (сега `integer`); същата граница се проверява и в route-а/сервиза — MCP проверката е само първа линия.
+- [x] stderr логът в `server.js` пише само `method` и `id` на заявката, без аргументи (т. 5 от ревюто; решение на автора, прави го агентът).
+- [x] Тестове с AC-13 и AC-14 в заглавието (PGlite, без мрежа).
 
 ## Задачи за Фаза E (преди защитата)
 - [ ] Google Auth Platform → Audience: публикуване „In production“. В режим Testing влизат само добавените test users, тоест на защитата никой друг не може да влезе с Google.
 - [x] GitHub → Settings → Code security: Secret scanning и Push protection — repo-то е публично и двете са Enabled (B4, 2026-12-01, проверено от автора).
 
 ## Известни бележки
-- **Фалшиво зелено в `checks/ex3.mjs`.** Проверката „the model feature is built“ търси имена на доставчици (`googleapis` и др.) в кода. `src/auth/google.js` (B2) съдържа адреса на Google за токени и затова минава за „файл с модел“, преди моделът (Фаза C) да съществува. Проверката „извън HTTP слоя“ не се заблуждава, защото файлът не е в `routes/`. Истинското доказателство за модела е `src/model/geminiClient.js` и тестовете му, не тази проверка. Решение на автора, 2026-11-30: приема се и се записва, без обход. Потвърдено 2026-12-01: в чисто копие без B2 `checks/ex3.mjs` дава 12/18 и четирите проверки за модела (built, outside HTTP, timeout, fallback) са червени; с B2 — 16/18 и четирите са зелени само заради `src/auth/google.js`.
+- **Фалшиво зелено в `checks/ex3.mjs`.** Проверката „the model feature is built“ търси имена на доставчици (`googleapis` и др.) в кода. `src/auth/google.js` (B2) съдържа адреса на Google за токени и затова минава за „файл с модел“, преди моделът (Фаза C) да съществува. Проверката „извън HTTP слоя“ не се заблуждава, защото файлът не е в `routes/`. Истинското доказателство за модела е `src/model/geminiClient.js` и тестовете му, не тази проверка. Решение на автора, 2026-11-30: приема се и се записва, без обход. Потвърдено 2026-12-01: в чисто копие без B2 `checks/ex3.mjs` дава 12/18 и четирите проверки за модела (built, outside HTTP, timeout, fallback) са червени; с B2 — 16/18 и четирите са зелени само заради `src/auth/google.js`. След Фаза C (2026-12-01) четирите проверки минават и заради `src/model/geminiClient.js`. Нова бележка: проверката брои и тестовете в `test/routes/` — тест на маршрута, който импортира `src/model/geminiClient` или назовава адреса на Gemini, я прави червена; затова тестът с истинския клиент е в `test/model/fromConfig.test.js`.
 
 - **Покритието на разклонения не вижда операндите на `||`/`&&`.** В B3 правило, добавено като още едно условие в съществуващ `if (a || b || c)`, остави гейта на 100% без тест. Чак като отделен `if` гейтът падна. Затова правило със собствен отказ се пише като отделен `if`, а „100% разклонения“ не значи, че е проверено всяко условие.
 

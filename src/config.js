@@ -11,6 +11,7 @@ class ConfigError extends Error {
 }
 
 const DEFAULT_PORT = 3000;
+const DEFAULT_MODEL = 'gemini-2.5-flash';
 
 function loadConfig(env = process.env) {
   const problems = [];
@@ -34,9 +35,10 @@ function loadConfig(env = process.env) {
   const isProduction = env.NODE_ENV === 'production';
   const publicBaseUrl = readPublicBaseUrl(env, isProduction, problems);
   const google = readGoogle(env, publicBaseUrl, problems);
+  const model = readModel(env, problems);
 
   if (problems.length) throw new ConfigError(problems);
-  return Object.freeze({ databaseUrl, port, isProduction, publicBaseUrl, google });
+  return Object.freeze({ databaseUrl, port, isProduction, publicBaseUrl, google, model });
 }
 
 // Публичният адрес на приложението, без „/“ в края. От него се строи redirect URI за Google,
@@ -78,4 +80,25 @@ function readGoogle(env, publicBaseUrl, problems) {
   return Object.freeze({ clientId, clientSecret });
 }
 
-module.exports = { loadConfig, ConfigError };
+// Моделът е незадължителен: без GEMINI_API_KEY draftService винаги дава резервната чернова.
+// MODEL_NAME влиза в адреса към доставчика, затова се приемат само букви, цифри, „.“, „-“ и „_“.
+function readModel(env, problems) {
+  const apiKey = (env.GEMINI_API_KEY ?? '').trim();
+  if (!apiKey) return null;
+  const modelName = (env.MODEL_NAME ?? '').trim() || DEFAULT_MODEL;
+  if (!/^[A-Za-z0-9._-]+$/.test(modelName)) {
+    problems.push('MODEL_NAME може да съдържа само букви, цифри, „.“, „-“ и „_“, например gemini-2.5-flash.');
+    return null;
+  }
+  return Object.freeze({ apiKey, modelName });
+}
+
+// Само частта за модела, за MCP сървъра: той не слуша порт и няма нужда от PUBLIC_BASE_URL.
+function readModelConfig(env = process.env) {
+  const problems = [];
+  const model = readModel(env, problems);
+  if (problems.length) throw new ConfigError(problems);
+  return model;
+}
+
+module.exports = { loadConfig, readModelConfig, ConfigError, DEFAULT_MODEL };

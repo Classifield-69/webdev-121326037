@@ -7,6 +7,13 @@ async function findRole(q, userId, clubId) {
   return rows[0]?.role ?? null;
 }
 
+// Организатор ли е на поне един клуб (правото за чернова, SPEC: MCP tools → draft_event).
+async function isOrganizerOfAny(q, userId) {
+  const { rows } = await q.query(
+    "SELECT EXISTS (SELECT 1 FROM club_memberships WHERE user_id = $1 AND role = 'organizer') AS ok", [userId]);
+  return rows[0].ok === true;
+}
+
 // Връща true, ако е добавен нов ред; false, ако потребителят вече членува (с каквато и да е роля).
 async function insertMember(q, userId, clubId) {
   const { rows } = await q.query(
@@ -34,4 +41,4 @@ async function makeOrganizer(db, email, clubName) {
   });
 }
 
-module.exports = { findRole, insertMember, makeOrganizer };
+module.exports = { findRole, isOrganizerOfAny, insertMember, makeOrganizer };

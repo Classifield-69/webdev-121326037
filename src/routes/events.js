@@ -1,10 +1,10 @@
 'use strict';
-// /api/events: списък (AC-2), едно събитие, създаване (AC-12), редакция (AC-18).
+// /api/events: списък (AC-2), едно събитие, създаване (AC-12), редакция (AC-18), чернова (AC-19).
 // Правата и правилата са в eventService; грешките стигат до errorHandler сами (Express 5).
 const express = require('express');
 const { toId, queryInt } = require('./params');
 
-function createEventsRouter({ events, registrations }) {
+function createEventsRouter({ events, registrations, drafts }) {
   const router = express.Router();
 
   // upcoming=1 се приема и се игнорира: списъкът винаги е само с предстоящите.
@@ -14,6 +14,12 @@ function createEventsRouter({ events, registrations }) {
       limit: queryInt(req.query.limit),
     });
     res.json({ events: list });
+  });
+
+  // AC-19: { draft, source: 'model' | 'fallback' }. Нищо не се записва — организаторът
+  // преглежда черновата и я праща с POST /api/events. Преди /:id, за да е ясно, че не е id.
+  router.post('/draft', async (req, res) => {
+    res.json(await drafts.draft(req.user, req.body?.text));
   });
 
   router.get('/:id', async (req, res) => {

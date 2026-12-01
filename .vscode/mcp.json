@@ -1,11 +1,10 @@
 {
-  "// note": "Your own MCP server, so the agent can drive your project. Exercise 1 creates it; from Exercise 3 its tools reach your real data. Copilot's key is 'servers'; Gemini CLI uses 'mcpServers' in .gemini/settings.json.",
+  "// note": "Your own MCP server. `npm run mcp` loads MCP_TOKEN, DATABASE_URL and GEMINI_API_KEY from .env; no env block here, because an empty value from the editor would win over .env. Gemini CLI uses 'mcpServers' in .gemini/settings.json; Claude Code uses .mcp.json.",
   "servers": {
-    "my-project": {
+    "club-events": {
       "type": "stdio",
-      "command": "node",
-      "args": ["mcp-server/server.js"],
-      "env": { "MCP_TOKEN": "${env:MCP_TOKEN}" }
+      "command": "npm",
+      "args": ["run", "--silent", "mcp"]
     }
   }
 }

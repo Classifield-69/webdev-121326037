@@ -7,4 +7,10 @@ async function findByNames(q, names) {
   return rows;
 }
 
-module.exports = { findByNames };
+// Всички имена в реда на добавяне (реда в seed): списъкът за модела и за резервната чернова.
+async function listNames(q) {
+  const { rows } = await q.query('SELECT name FROM tags ORDER BY id');
+  return rows.map((r) => r.name);
+}
+
+module.exports = { findByNames, listNames };
