@@ -55,3 +55,26 @@ test('тяло над 100 KB -> 413 JSON с изречение', async () => {
   assert.equal(res.status, 413);
   assert.deepEqual(await res.json(), { error: 'Тялото на заявката е твърде голямо.' });
 });
+
+// Redirect URI-то, което трябва да е записано в Google Cloud Console, се строи тук от
+// PUBLIC_BASE_URL. Клиентът е истинският src/auth/google.js; до Google не се стига, защото
+// /api/auth/google само пренасочва браузъра.
+test('с GOOGLE_* в конфигурацията /api/auth/google пренасочва към Google с redirect_uri = PUBLIC_BASE_URL + /api/auth/google/callback', async () => {
+  const googleConfig = Object.freeze({
+    ...config, publicBaseUrl: 'https://webdev-121326037.onrender.com',
+    google: Object.freeze({ clientId: 'cid.apps.example', clientSecret: 'never-in-url' }),
+  });
+  const s = createApp({ config: googleConfig, db: null }).listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  try {
+    const res = await fetch(`http://127.0.0.1:${s.address().port}/api/auth/google`, { redirect: 'manual' });
+    assert.equal(res.status, 302);
+    const location = new URL(res.headers.get('location'));
+    assert.equal(location.origin, 'https://accounts.google.com');
+    assert.equal(location.searchParams.get('redirect_uri'), 'https://webdev-121326037.onrender.com/api/auth/google/callback');
+    assert.equal(location.searchParams.get('client_id'), 'cid.apps.example');
+    assert.ok(!location.href.includes('never-in-url'));
+  } finally {
+    await new Promise((r) => s.close(r));
+  }
+});

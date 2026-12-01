@@ -1,12 +1,13 @@
 'use strict';
-// Локален вход: регистрация, вход, изход и намиране на потребителя по сесиен токен.
+// Локален вход и вход с Google: регистрация, вход, изход и намиране на потребителя по сесиен токен.
 // Не знае за HTTP или бисквитки: връща токена, а route-ът решава къде да го сложи.
 // findSessionByToken е същата функция, която ще ползва MCP сървърът за MCP_TOKEN (Фаза C).
 const crypto = require('node:crypto');
 const passwords = require('./passwords');
 const users = require('../data/users');
 const sessions = require('../data/sessions');
-const { validation, unauthorized, conflict } = require('./errors');
+const identities = require('../data/identities');
+const { validation, unauthorized, forbidden, conflict } = require('./errors');
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 дни, без удължаване при активност
 const PASSWORD_MIN = 10;
@@ -22,7 +23,12 @@ const MSG = {
   taken: 'Този имейл вече има акаунт. Влез с парола или с Google.', // AC-3
   badLogin: 'Грешен имейл или парола.',
   missing: 'Въведи имейл и парола.',
+  googleUnverified: 'Google не потвърди този имейл, затова не може да се влезе с него. Влез с имейл и парола.',
+  googleOther: 'Този имейл вече е свързан с друг Google акаунт.',
+  googleProfile: 'Google не върна валиден профил.',
 };
+
+const GOOGLE = 'google';
 
 // SHA-256, не HMAC (решение на автора, 2026-11-30): токенът е 256 случайни бита,
 // затова хешът не може да се налучка и без тайна, а SESSION_SECRET не е нужен никъде.
@@ -45,6 +51,19 @@ function checkName(raw) {
   const name = typeof raw === 'string' ? raw.trim() : '';
   if (name.length < 1 || name.length > NAME_MAX) throw validation(MSG.name);
   return name;
+}
+
+// Профилът идва от src/auth/google.js (вече проверен ID token). Тук се проверява само формата.
+function checkGoogleProfile(profile) {
+  const { sub, email, emailVerified, name } = profile ?? {};
+  const normalized = typeof email === 'string' ? normalizeEmail(email) : '';
+  if (typeof sub !== 'string' || sub === '' || normalized.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+$/.test(normalized)) {
+    throw validation(MSG.googleProfile);
+  }
+  // Името от Google не е задължително; без него — частта от имейла преди @.
+  const trimmed = typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '';
+  const displayName = trimmed || normalized.split('@')[0].slice(0, NAME_MAX);
+  return { sub, email: normalized, verified: emailVerified === true, displayName };
 }
 
 function createAuthService(db, { now = () => new Date() } = {}) {
@@ -110,7 +129,37 @@ function createAuthService(db, { now = () => new Date() } = {}) {
     return publicUser(row);
   }
 
-  return { register, login, logout, findSessionByToken };
+  // Вход с Google по правилата в SPEC.md (Auth), AC-5:
+  // 1) идентичността (google, sub) вече е свързана → вход като нейния потребител;
+  // 2) иначе имейлът трябва да е потвърден от Google, или отказ без акаунт и без свързване;
+  // 3) имейлът има акаунт → свързваме (освен ако той вече има друга Google идентичност);
+  // 4) иначе нов потребител без парола + идентичност. 3) и 4) са в една транзакция.
+  async function signInWithGoogle(profile) {
+    const { sub, email, verified, displayName } = checkGoogleProfile(profile);
+
+    const linked = await identities.findUserBySubject(db, GOOGLE, sub);
+    if (linked) return { user: publicUser(linked), ...(await startSession(db, linked.id)) };
+    if (!verified) throw forbidden(MSG.googleUnverified);
+
+    try {
+      return await db.tx(async (q) => {
+        let user = await users.findByEmail(q, email);
+        if (user && await identities.existsForUser(q, user.id, GOOGLE)) throw conflict(MSG.googleOther);
+        user ??= await users.insert(q, { email, passwordHash: null, displayName });
+        await identities.insert(q, { userId: user.id, provider: GOOGLE, subject: sub });
+        return { user: publicUser(user), ...(await startSession(q, user.id)) };
+      });
+    } catch (err) {
+      if (err.code !== '23505') throw err;
+      // Два callback-а едновременно: другият е записал първи и транзакцията е върната.
+      // Ако е свързал същия sub, влизаме като него; иначе имейлът е зает от друг акаунт.
+      const winner = await identities.findUserBySubject(db, GOOGLE, sub);
+      if (!winner) throw conflict(MSG.googleOther);
+      return { user: publicUser(winner), ...(await startSession(db, winner.id)) };
+    }
+  }
+
+  return { register, login, logout, findSessionByToken, signInWithGoogle };
 }
 
 module.exports = { createAuthService, SESSION_TTL_MS };

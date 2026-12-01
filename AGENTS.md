@@ -43,9 +43,10 @@ A route handler reads the request and turns a result into a status code. A servi
 rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL. An MCP tool
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
-- HTTP: `src/app.js`, `src/middleware/` (`errors.js`, `session.js`, `requireJson.js`), `src/routes/` (`auth.js`, `clubs.js`, `events.js` — събития и записвания, `me.js`, `params.js` — низ → число без отказ)
+- HTTP: `src/app.js`, `src/middleware/` (`errors.js`, `session.js`, `requireJson.js`), `src/routes/` (`auth.js` — локален вход и `/api/auth/google`, `/api/auth/google/callback`, `clubs.js`, `events.js` — събития и записвания, `me.js`, `params.js` — низ → число без отказ)
 - Services: `src/services/` (`errors.js`, `validate.js` — `isId`/`requireUser`, `passwords.js`, `authService.js`, `clubService.js`, `eventService.js`, `registrationService.js`); всеки сервиз се прави с `createXService(db)` в `src/app.js`; правилата с време получават `now` отвън
-- Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`, `users.js`, `sessions.js`, `clubs.js`, `memberships.js`, `events.js`, `tags.js`, `registrations.js`); `free_seats` се смята в SQL в `events.js`, `events.lockById` (`FOR UPDATE`) е общото заключване за записване и смяна на капацитета
+- Вход с Google: `src/auth/google.js` — единственото място с адресите на Google (authorization code + PKCE, проверка на `iss`/`aud`/`exp`); правилата за свързване са в `authService.signInWithGoogle`. Не е в `src/routes/` заради `checks/ex3.mjs`. Тестовете подават фалшив клиент на `createApp({ google })`.
+- Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`, `users.js`, `sessions.js`, `identities.js`, `clubs.js`, `memberships.js`, `events.js`, `tags.js`, `registrations.js`); `free_seats` се смята в SQL в `events.js`, `events.lockById` (`FOR UPDATE`) е общото заключване за записване и смяна на капацитета
 - Тестови помощници: `test/helpers/` (`testDb.js`, `fixtures.js` — данни направо със SQL, `http.js` — app на порт 0 + fetch с `sid`)
 - База: PostgreSQL (Neon); схемата е в `migrations/`
 - MCP: `mcp-server/` (`tools.js` — Фаза 6)
