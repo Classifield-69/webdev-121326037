@@ -18,6 +18,22 @@ function fakeFetch(respond) {
   fn.calls = calls;
   return fn;
 }
+// Обещание, което чака, докато сигналът не прекъсне заявката — като истински fetch, включително
+// в това, че държи процеса жив (истинският държи отворен сокет). AbortSignal.timeout е с unref-нат
+// таймер: без тази „дръжка“ в Node 22 цикълът на събития свършва преди таймаута и node:test
+// отменя теста и всички след него („Promise resolution is still pending…“) — в CI, не в Node 25.
+// След 5 s „сокетът“ се затваря сам с грешка, която не е таймаут: код без таймаут прави теста червен,
+// вместо да остави CI да виси.
+function untilAborted(signal, giveUpMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const socket = setTimeout(() => reject(new TypeError('fetch failed: никой не прекъсна заявката')), giveUpMs);
+    signal.addEventListener('abort', () => {
+      clearTimeout(socket);
+      reject(signal.reason);
+    }, { once: true });
+  });
+}
+
 const json = (status, data) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json' },
 });
@@ -98,9 +114,7 @@ test('AC-19 друга HTTP грешка (500, 403) -> ModelError http', async (
 
 test('AC-19 доставчик, който не отговаря, се прекъсва от таймаута -> ModelError timeout', async () => {
   // fetch чака, докато сигналът не прекъсне заявката — като истински fetch.
-  const hanging = fakeFetch((url, init) => new Promise((resolve, reject) => {
-    init.signal.addEventListener('abort', () => reject(init.signal.reason));
-  }));
+  const hanging = fakeFetch((url, init) => untilAborted(init.signal));
   const client = createGeminiClient({ apiKey: KEY, modelName: 'm', fetch: hanging, timeoutMs: 20 });
   const started = Date.now();
   await rejectsReason(client.draft({ text: 'x', tags: TAGS }), 'timeout');
@@ -145,9 +159,7 @@ test('AC-19 заглавките идват, но тялото спира по �
   const stalled = fakeFetch((url, init) => ({
     status: 200,
     ok: true,
-    json: () => new Promise((resolve, reject) => {
-      init.signal.addEventListener('abort', () => reject(init.signal.reason));
-    }),
+    json: () => untilAborted(init.signal),
   }));
   const client = createGeminiClient({ apiKey: KEY, modelName: 'm', fetch: stalled, timeoutMs: 20 });
   await rejectsReason(client.draft({ text: 'x', tags: TAGS }), 'timeout');

@@ -77,6 +77,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 - Every acceptance criterion in `SPEC.md` has an id like `AC-3`, and a test whose title contains that id.
 - The coverage gate runs in CI: 100% of the service layer, 80% overall.
 - Покритието на Node (V8) не брои операндите на `||`/`&&` като разклонения: правило, което трябва да има свой тест, се пише като отделен `if` (виж B3 в AGENT_LOG).
+- CI е на Node 22, локално може да е по-нова версия: преди push пусни и с Node 22. Фалшив `fetch`, който чака `abort`, трябва да държи процеса жив, както истинският държи сокет (`untilAborted` в `test/model/geminiClient.test.js`). Таймерът на `AbortSignal.timeout` е `unref`, затова в Node 22 файл без сървър иначе завършва преди таймаута и `node:test` отменя теста и всички след него (`cancelled`, изход 1, без нито един `fail`).
 - A test is evidence. Changing a test so the code passes destroys the evidence.
 
 ## Работен процес

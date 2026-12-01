@@ -108,9 +108,16 @@ test('AC-17 сървърът не отговаря (мрежова грешка)
 });
 
 test('AC-17 изтекъл таймаут -> „Сървърът не отговори навреме…“; заявката наистина се прекъсва', async () => {
+  // Като истински fetch: държи процеса жив, докато чака (AbortSignal.timeout е с unref-нат таймер;
+  // виж test/model/geminiClient.test.js). Тук досега минаваше само защото в файла слуша сървър.
   let aborted = false;
   const hang = (p, init) => new Promise((resolve, reject) => {
-    init.signal.addEventListener('abort', () => { aborted = true; reject(init.signal.reason); });
+    const socket = setTimeout(() => reject(new TypeError('fetch failed: никой не прекъсна заявката')), 5000);
+    init.signal.addEventListener('abort', () => {
+      clearTimeout(socket);
+      aborted = true;
+      reject(init.signal.reason);
+    }, { once: true });
   });
   await assert.rejects(api.createApi({ fetch: hang, timeoutMs: 20 }).get('/api/events'),
     { message: api.MESSAGES.timeout, status: 0 });
