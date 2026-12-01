@@ -13,8 +13,11 @@ const OAUTH_TTL_MS = 10 * 60 * 1000;
 const oauthCookieOptions = (config) => ({ httpOnly: true, sameSite: 'lax', path: OAUTH_PATH, secure: config.isProduction });
 
 // Callback-ът връща браузъра на страница, не JSON. Грешката е кратък код, а не текст,
-// за да не може чужд адрес да сложи произволно изречение на нашата страница.
-// Кодове: denied, state, failed, google, unverified, conflict.
+// за да не може чужд адрес да сложи произволно изречение на нашата страница;
+// public/js/auth.js превръща кода в изречение. Кодове: denied, state, failed, google,
+// unverified, conflict, unconfigured. Адресите са решение на автора от Фаза D (2026-12-01).
+const AFTER_SIGN_IN = '/events.html';
+const authErrorUrl = (code) => `/login.html?auth_error=${code}`;
 const AUTH_ERROR_BY_KIND = { forbidden: 'unverified', conflict: 'conflict' };
 const one = (value) => (typeof value === 'string' && value !== '' ? value : null);
 
@@ -42,9 +45,10 @@ function createAuthRouter({ auth, config, google }) {
 
   router.get('/me', requireUser, (req, res) => res.json({ user: req.user }));
 
-  // Без GOOGLE_CLIENT_ID/SECRET приложението работи само с локален вход.
+  // Без GOOGLE_CLIENT_ID/SECRET приложението работи само с локален вход. Бутонът „Вход с Google“
+  // е обикновен линк, затова отказът е пренасочване към входа, а не JSON, който браузърът би показал суров.
   router.use('/google', (req, res, next) => {
-    if (!google) return res.status(503).json({ error: 'Входът с Google не е настроен.' });
+    if (!google) return res.redirect(302, authErrorUrl('unconfigured'));
     next();
   });
 
@@ -57,7 +61,7 @@ function createAuthRouter({ auth, config, google }) {
   router.get('/google/callback', async (req, res) => {
     const [state, verifier] = (parseCookies(req.headers.cookie)[OAUTH_COOKIE] ?? '').split('.');
     res.clearCookie(OAUTH_COOKIE, oauthCookieOptions(config)); // state е за еднократна употреба
-    const fail = (code) => res.redirect(302, `/?auth_error=${code}`);
+    const fail = (code) => res.redirect(302, authErrorUrl(code));
 
     // state от бисквитката срещу state в адреса: callback, който не сме започнали ние, се отказва.
     if (!state || !verifier || one(req.query.state) !== state) return fail('state');
@@ -81,7 +85,7 @@ function createAuthRouter({ auth, config, google }) {
       return fail(AUTH_ERROR_BY_KIND[err.kind] ?? 'failed');
     }
     setSessionCookie(res, config, session);
-    res.redirect(302, '/');
+    res.redirect(302, AFTER_SIGN_IN);
   });
 
   return router;

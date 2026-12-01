@@ -1,0 +1,630 @@
+/* Компонентите на всички екрани. Само var(--…) от tokens.css или 0 (AC-15, test/public/css.test.js).
+   Центриране без margin: auto — с grid и justify-content, за да остане правилото без изключения. */
+
+/* ---------- основа ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
+  line-height: var(--line-height);
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-bold);
+}
+
+h1 {
+  font-size: var(--font-size-4);
+}
+
+h2 {
+  font-size: var(--font-size-3);
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--color-primary-hover);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Видим фокус навсякъде; outline не се изключва никъде. */
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- скелет на страницата ---------- */
+.container {
+  display: grid;
+  grid-template-columns: minmax(0, var(--content-max));
+  justify-content: center;
+  padding-inline: var(--space-4);
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-1);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: var(--font-weight-bold);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.skip-link:hover {
+  color: var(--color-on-primary);
+}
+
+.site-header {
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.nav__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-text);
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+}
+
+.nav__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.nav__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-1);
+  text-decoration: none;
+}
+
+.nav__links a:hover {
+  background: var(--color-chip-bg);
+}
+
+.nav__links a[aria-current="page"] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+  text-decoration-thickness: var(--accent-width);
+  text-decoration-color: var(--color-primary);
+}
+
+.nav__user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.nav__name {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+/* На широк екран потребителят е вдясно; на тесен редовете се пренасят. */
+@media (min-width: 48rem) {
+  .nav__links {
+    flex: 1;
+  }
+}
+
+main {
+  padding-block: var(--space-5) var(--space-7);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-5);
+}
+
+@media (min-width: 48rem) {
+  h1 {
+    font-size: var(--font-size-5);
+  }
+}
+
+/* ---------- бутони ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-1);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+
+.button--quiet {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+
+.button--quiet:hover {
+  background: var(--color-chip-bg);
+  color: var(--color-primary-hover);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  background: var(--color-disabled-bg);
+  border-color: var(--color-disabled-bg);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* ---------- полета ---------- */
+.field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-weight: var(--font-weight-bold);
+}
+
+.field__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+.field__error {
+  color: var(--color-danger);
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-bold);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  border-width: var(--focus-width);
+}
+
+.field--inline {
+  min-width: var(--card-min);
+}
+
+/* ---------- съобщения и състояния ---------- */
+.notice {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-2);
+  border-inline-start: var(--accent-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.notice--error {
+  border-inline-start-color: var(--color-danger);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.notice--error p {
+  font-weight: var(--font-weight-bold);
+}
+
+.status {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-1);
+  border-inline-start: var(--accent-width) solid var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-weight: var(--font-weight-bold);
+}
+
+.status:empty {
+  display: none;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* ---------- карти на събития ---------- */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: var(--card-min-height);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+}
+
+.card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.card__club {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-bold);
+}
+
+.card__summary {
+  color: var(--color-text);
+}
+
+.card__meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--font-size-1);
+}
+
+.card__meta dt {
+  color: var(--color-text-muted);
+}
+
+.card__seats {
+  font-weight: var(--font-weight-bold);
+}
+
+.card__seats--full {
+  color: var(--color-danger);
+}
+
+.card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.card__error {
+  color: var(--color-danger);
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-bold);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-chip-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-1);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-bold);
+}
+
+.card--compact {
+  min-height: 0;
+}
+
+/* ---------- панели и форми ---------- */
+.stack--narrow {
+  max-width: var(--form-max);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min), 100%), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--field-min), 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button--wide {
+  width: 100%;
+}
+
+.textarea {
+  min-height: calc(var(--tap) * 2);
+  resize: vertical;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.checkbox-group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-1);
+}
+
+.checkbox-group legend {
+  padding: 0 var(--space-1);
+  font-weight: var(--font-weight-bold);
+}
+
+.checkbox-group[aria-invalid="true"],
+.checkbox-group:has([aria-invalid="true"]) {
+  border-color: var(--color-danger);
+}
+
+.checkbox-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: var(--space-5);
+  height: var(--space-5);
+  accent-color: var(--color-primary);
+}
+
+.saved-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ---------- функцията с модел: предложение, не факт ---------- */
+.panel--ai {
+  border-inline-start: var(--accent-width) solid var(--color-ai);
+}
+
+/* Пулсира точката, не текстът: полупрозрачен текст би паднал под 4,5:1. */
+.thinking {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-ai);
+  font-weight: var(--font-weight-bold);
+}
+
+.thinking::before {
+  content: "";
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-ai);
+  animation: pulse var(--duration) ease-in-out infinite;
+}
+
+.thinking:empty {
+  display: none;
+}
+
+.suggestion {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4);
+  border: var(--border-width) dashed var(--color-ai);
+  border-radius: var(--radius-1);
+  background: var(--color-ai-bg);
+  color: var(--color-ai);
+}
+
+.suggestion dd {
+  color: var(--color-ai);
+}
+
+.suggestion .card__meta dt {
+  color: var(--color-ai);
+}
+
+.suggestion__note {
+  font-size: var(--font-size-1);
+}
+
+/* ---------- скелет при зареждане ---------- */
+.skeleton {
+  min-height: var(--card-min-height);
+  border-radius: var(--radius-2);
+  background: var(--color-skeleton);
+  animation: pulse var(--duration) ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.skeleton--compact {
+  min-height: var(--card-compact-height);
+}
+
+.skeleton--form {
+  min-height: var(--form-skeleton-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .thinking::before {
+    animation: none;
+  }
+}

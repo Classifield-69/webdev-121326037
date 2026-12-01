@@ -10,11 +10,13 @@ const { createClubService } = require('./services/clubService');
 const { createEventService } = require('./services/eventService');
 const { createRegistrationService } = require('./services/registrationService');
 const { createDraftService } = require('./services/draftService');
+const { createTagService } = require('./services/tagService');
 const { createGeminiClient } = require('./model/geminiClient');
 const { createAuthRouter } = require('./routes/auth');
 const { createClubsRouter } = require('./routes/clubs');
 const { createEventsRouter } = require('./routes/events');
 const { createMeRouter } = require('./routes/me');
+const { createTagsRouter } = require('./routes/tags');
 
 // Google клиентът от конфигурацията, или null, ако GOOGLE_* не са зададени.
 // config.js гарантира, че с Google има и PUBLIC_BASE_URL.
@@ -34,6 +36,7 @@ function createApp({ config, db, google = googleFromConfig(config), model = mode
   const events = createEventService(db);
   const registrations = createRegistrationService(db);
   const drafts = createDraftService(db, { model });
+  const tags = createTagService(db);
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
@@ -48,6 +51,7 @@ function createApp({ config, db, google = googleFromConfig(config), model = mode
   app.use('/api/clubs', requireUser, createClubsRouter({ clubs }));
   app.use('/api/events', requireUser, createEventsRouter({ events, registrations, drafts }));
   app.use('/api/me', requireUser, createMeRouter({ registrations }));
+  app.use('/api/tags', requireUser, createTagsRouter({ tags }));
   app.use('/api', notFound);
 
   app.use(express.static(path.join(__dirname, '..', 'public')));

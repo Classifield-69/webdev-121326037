@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход · Клубни събития</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/login.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Към съдържанието</a>
+  <header class="site-header">
+    <div class="container">
+      <div class="nav"><a class="nav__brand" href="/">Клубни събития</a></div>
+    </div>
+  </header>
+
+  <main id="main" class="container" tabindex="-1">
+    <div class="stack">
+      <div class="page-head">
+        <h1>Вход</h1>
+      </div>
+
+      <div class="notice notice--error" data-auth-error hidden>
+        <p role="alert" data-error-text></p>
+      </div>
+
+      <div class="auth-grid">
+        <section class="panel" aria-labelledby="login-title">
+          <h2 id="login-title">Влез в профила си</h2>
+          <form id="login-form" class="form" novalidate>
+            <div class="notice notice--error" data-form-error hidden>
+              <p role="alert" data-error-text></p>
+            </div>
+            <div class="field">
+              <label for="login-email">Имейл</label>
+              <input class="input" id="login-email" name="email" type="email" autocomplete="email" required
+                aria-describedby="login-email-error">
+              <p class="field__error" id="login-email-error" data-error-for="email" hidden></p>
+            </div>
+            <div class="field">
+              <label for="login-password">Парола</label>
+              <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required
+                aria-describedby="login-password-error">
+              <p class="field__error" id="login-password-error" data-error-for="password" hidden></p>
+            </div>
+            <div class="form__actions">
+              <button type="submit" class="button">Влез</button>
+            </div>
+          </form>
+
+          <p class="divider"><span>или</span></p>
+          <a class="button button--quiet button--wide" href="/api/auth/google">Вход с Google</a>
+        </section>
+
+        <section class="panel" aria-labelledby="register-title">
+          <h2 id="register-title">Нов акаунт</h2>
+          <form id="register-form" class="form" novalidate>
+            <div class="notice notice--error" data-form-error hidden>
+              <p role="alert" data-error-text></p>
+            </div>
+            <div class="field">
+              <label for="register-name">Име</label>
+              <input class="input" id="register-name" name="display_name" type="text" autocomplete="name" maxlength="100" required
+                aria-describedby="register-name-error">
+              <p class="field__error" id="register-name-error" data-error-for="display_name" hidden></p>
+            </div>
+            <div class="field">
+              <label for="register-email">Имейл</label>
+              <input class="input" id="register-email" name="email" type="email" autocomplete="email" required
+                aria-describedby="register-email-error">
+              <p class="field__error" id="register-email-error" data-error-for="email" hidden></p>
+            </div>
+            <div class="field">
+              <label for="register-password">Парола</label>
+              <input class="input" id="register-password" name="password" type="password" autocomplete="new-password" required
+                aria-describedby="register-password-hint register-password-error">
+              <p class="field__hint" id="register-password-hint">Поне 10 знака.</p>
+              <p class="field__error" id="register-password-error" data-error-for="password" hidden></p>
+            </div>
+            <div class="form__actions">
+              <button type="submit" class="button">Създай акаунт</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <noscript>
+        <p class="notice notice--error">Приложението има нужда от JavaScript. Включи го в браузъра и презареди страницата.</p>
+      </noscript>
+    </div>
+  </main>
+</body>
+</html>

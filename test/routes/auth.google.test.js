@@ -64,7 +64,7 @@ async function start(base) {
 
 // ---- AC-5 целият поток ---------------------------------------------------------
 
-test('AC-5 вход през Google с нов, потвърден имейл -> 302 към /, бисквитка sid и по един ред в users, identities и sessions', async () => {
+test('AC-5 вход през Google с нов, потвърден имейл -> 302 към /events.html, бисквитка sid и по един ред в users, identities и sessions', async () => {
   const p = profile();
   const google = fakeGoogle(() => p);
   const base = await listen({ google });
@@ -74,7 +74,7 @@ test('AC-5 вход през Google с нов, потвърден имейл -> 
   const res = await get(`${base}/api/auth/google/callback?state=${state}&code=code-1`, cookie);
 
   assert.equal(res.status, 302);
-  assert.equal(res.headers.get('location'), '/');
+  assert.equal(res.headers.get('location'), '/events.html');
   assert.equal(google.calls.length, 1);
   assert.equal(google.calls[0].code, 'code-1');
   assert.match(google.calls[0].codeVerifier, /^verifier/);
@@ -102,7 +102,7 @@ test('AC-5 бисквитката g_oauth се изтрива след callback,
   assert.match(setCookie(res, 'g_oauth'), /Expires=Thu, 01 Jan 1970/);
   // Браузърът вече няма g_oauth; без нея state не може да се провери.
   const again = await get(`${base}/api/auth/google/callback?state=${state}&code=c`);
-  assert.equal(again.headers.get('location'), '/?auth_error=state');
+  assert.equal(again.headers.get('location'), '/login.html?auth_error=state');
 });
 
 // ---- началото на потока --------------------------------------------------------
@@ -127,18 +127,21 @@ test('в продукция g_oauth е Secure', async () => {
   assert.match(setCookie(res, 'g_oauth'), /Secure/i);
 });
 
-test('без настроен Google -> 503 с изречение и за началото, и за callback', async () => {
+// Бутонът „Вход с Google“ е обикновен линк: 503 JSON би показал суров JSON в браузъра (docs/UI.md),
+// затова без настроен Google браузърът се връща на входа с код, а login.html го казва с изречение.
+test('без настроен Google -> 302 към /login.html?auth_error=unconfigured и за началото, и за callback', async () => {
   const base = await listen();
   for (const path of ['/api/auth/google', '/api/auth/google/callback?state=x&code=y']) {
     const res = await get(`${base}${path}`);
-    assert.equal(res.status, 503, path);
-    assert.deepEqual(await res.json(), { error: 'Входът с Google не е настроен.' });
+    assert.equal(res.status, 302, path);
+    assert.equal(res.headers.get('location'), '/login.html?auth_error=unconfigured', path);
+    assert.equal(setCookie(res, 'g_oauth'), undefined, path);
   }
 });
 
-// ---- отказите в callback: пренасочване към / с код, без нов акаунт ----------------
+// ---- отказите в callback: пренасочване към /login.html с код, без нов акаунт ----------------
 
-test('callback с грешен или липсващ state -> /?auth_error=state; Google не се пита и няма нов акаунт', async () => {
+test('callback с грешен или липсващ state -> /login.html?auth_error=state; Google не се пита и няма нов акаунт', async () => {
   const google = fakeGoogle(() => profile());
   const base = await listen({ google });
   const users = await count('SELECT count(*) AS n FROM users');
@@ -153,52 +156,52 @@ test('callback с грешен или липсващ state -> /?auth_error=state
   ]) {
     const res = await get(`${base}/api/auth/google/callback?${query}`, c);
     assert.equal(res.status, 302, query);
-    assert.equal(res.headers.get('location'), '/?auth_error=state', `${query} ${c}`);
+    assert.equal(res.headers.get('location'), '/login.html?auth_error=state', `${query} ${c}`);
   }
   assert.equal(google.calls.length, 0);
   assert.equal(await count('SELECT count(*) AS n FROM users'), users);
 });
 
-test('callback, в който потребителят е отказал в Google (?error=access_denied) -> /?auth_error=denied', async () => {
+test('callback, в който потребителят е отказал в Google (?error=access_denied) -> /login.html?auth_error=denied', async () => {
   const google = fakeGoogle(() => profile());
   const base = await listen({ google });
   const { state, cookie } = await start(base);
   const res = await get(`${base}/api/auth/google/callback?state=${state}&error=access_denied`, cookie);
-  assert.equal(res.headers.get('location'), '/?auth_error=denied');
+  assert.equal(res.headers.get('location'), '/login.html?auth_error=denied');
   assert.equal(google.calls.length, 0);
 });
 
-test('callback без code -> /?auth_error=failed', async () => {
+test('callback без code -> /login.html?auth_error=failed', async () => {
   const base = await listen({ google: fakeGoogle(() => profile()) });
   const { state, cookie } = await start(base);
   for (const q of [`state=${state}`, `state=${state}&code=`, `state=${state}&code=a&code=b`]) {
     const res = await get(`${base}/api/auth/google/callback?${q}`, cookie);
-    assert.equal(res.headers.get('location'), '/?auth_error=failed', q);
+    assert.equal(res.headers.get('location'), '/login.html?auth_error=failed', q);
   }
 });
 
-test('грешка при размяната на кода (Google не отговаря, лош токен) -> /?auth_error=google; в лога само съобщението', async (t) => {
+test('грешка при размяната на кода (Google не отговаря, лош токен) -> /login.html?auth_error=google; в лога само съобщението', async (t) => {
   const logged = t.mock.method(console, 'error', () => {});
   const base = await listen({ google: fakeGoogle(() => { throw new Error('Google: чужд aud.'); }) });
   const { state, cookie } = await start(base);
   const res = await get(`${base}/api/auth/google/callback?state=${state}&code=c`, cookie);
-  assert.equal(res.headers.get('location'), '/?auth_error=google');
+  assert.equal(res.headers.get('location'), '/login.html?auth_error=google');
   assert.equal(setCookie(res, 'sid'), undefined);
   assert.equal(logged.mock.callCount(), 1);
   assert.match(String(logged.mock.calls[0].arguments[0]), /чужд aud/);
 });
 
-test('AC-5 непотвърден имейл -> /?auth_error=unverified, без акаунт и без сесия', async () => {
+test('AC-5 непотвърден имейл -> /login.html?auth_error=unverified, без акаунт и без сесия', async () => {
   const p = profile({ emailVerified: false });
   const base = await listen({ google: fakeGoogle(() => p) });
   const { state, cookie } = await start(base);
   const res = await get(`${base}/api/auth/google/callback?state=${state}&code=c`, cookie);
-  assert.equal(res.headers.get('location'), '/?auth_error=unverified');
+  assert.equal(res.headers.get('location'), '/login.html?auth_error=unverified');
   assert.equal(setCookie(res, 'sid'), undefined);
   assert.equal(await count('SELECT count(*) AS n FROM users WHERE email = $1', [p.email]), 0);
 });
 
-test('имейл, свързан с друг Google акаунт -> /?auth_error=conflict', async () => {
+test('имейл, свързан с друг Google акаунт -> /login.html?auth_error=conflict', async () => {
   const first = profile();
   const google = fakeGoogle(() => first);
   const base = await listen({ google });
@@ -209,14 +212,14 @@ test('имейл, свързан с друг Google акаунт -> /?auth_error
   const base2 = await listen({ google: fakeGoogle(() => other) });
   s = await start(base2);
   const res = await get(`${base2}/api/auth/google/callback?state=${s.state}&code=c`, s.cookie);
-  assert.equal(res.headers.get('location'), '/?auth_error=conflict');
+  assert.equal(res.headers.get('location'), '/login.html?auth_error=conflict');
 });
 
-test('невалиден профил от Google -> /?auth_error=failed', async () => {
+test('невалиден профил от Google -> /login.html?auth_error=failed', async () => {
   const base = await listen({ google: fakeGoogle(() => profile({ sub: '' })) });
   const { state, cookie } = await start(base);
   const res = await get(`${base}/api/auth/google/callback?state=${state}&code=c`, cookie);
-  assert.equal(res.headers.get('location'), '/?auth_error=failed');
+  assert.equal(res.headers.get('location'), '/login.html?auth_error=failed');
 });
 
 test('неочаквана грешка от базата при вход с Google -> 500 JSON без детайли (не се крие зад auth_error)', async (t) => {

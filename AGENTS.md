@@ -33,6 +33,9 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - Покритието на Node брои само заредени файлове; `test/services/all-loaded.test.js` зарежда всеки файл от `src/services/`, за да не мине сервиз без тестове през гейта.
 - Тестовете в `test/` следват структурата на `src/`. HTTP тестовете ползват вградения `fetch` срещу `app.listen(0)`; базата в тестовете е PGlite (`test/helpers/testDb.js`).
 - Всяка страница в `public/` има `lang="bg"`, viewport meta и `<title>` (тестът за AC-16 го проверява).
+- Интерфейс: цветове, шрифт, отстояния, радиуси и `font-size` — само `var(--…)` от `public/css/tokens.css` или 0 (AC-15, `test/public/css.test.js`); без `style=`, `<style>` и `.style.`. Нов цвят иска стойност и за тъмната тема и двойка в `test/public/contrast.test.js`. Текстът от API-то влиза в DOM само като текстов възел (`public/js/dom.js` `el`), никога с `innerHTML`.
+- `public/js/` са ES модули (`public/js/package.json` с `"type": "module"`); логиката без DOM (`api.js`, `state.js`, `cards.js`, `auth.js`, `event-rules.js`, `format.js`) се тества в Node с `import()` в `test/public/`. Страниците (`events.js`, `my.js`, …) не се тестват автоматично — проверка в браузъра, записана в `docs/UI.md`.
+- Всяка заявка от интерфейса минава през `public/js/api.js`: грешката е `ApiError` с изречение (AC-17), 401 праща към `/login.html?next=…`; `next` минава през `safeNext` (само път от същия сайт).
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
@@ -45,8 +48,9 @@ A route handler reads the request and turns a result into a status code. A servi
 rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL. An MCP tool
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
-- HTTP: `src/app.js`, `src/middleware/` (`errors.js`, `session.js`, `requireJson.js`), `src/routes/` (`auth.js` — локален вход и `/api/auth/google`, `/api/auth/google/callback`, `clubs.js`, `events.js` — събития и записвания, `me.js`, `params.js` — низ → число без отказ)
-- Services: `src/services/` (`errors.js`, `validate.js` — `isId`/`requireUser`, `passwords.js`, `authService.js`, `clubService.js`, `eventService.js`, `registrationService.js`, `draftService.js` — чернова с модел, `draftFallback.js` — резервната чернова); всеки сервиз се прави с `createXService(db)` в `src/app.js`; правилата с време получават `now` отвън
+- UI: `public/` — `index.html` (пренасочва), `login.html`, `events.html`, `my.html`, `clubs.html`, `event-form.html`; `public/css/` (`tokens.css`, `app.css`); `public/js/` (`api.js` — единственото място с `fetch`, `state.js` — четирите състояния, `nav.js`, `dom.js`, `form.js`, `card-view.js`, логика без DOM и по един модул на екран). Говори със сървъра само през `/api`.
+- HTTP: `src/app.js`, `src/middleware/` (`errors.js`, `session.js`, `requireJson.js`), `src/routes/` (`auth.js` — локален вход и `/api/auth/google`, `/api/auth/google/callback` (след вход → `/events.html`, грешка или без настроен Google → `/login.html?auth_error=<код>`), `clubs.js`, `events.js` — събития и записвания, `me.js`, `tags.js`, `params.js` — низ → число без отказ)
+- Services: `src/services/` (`errors.js`, `validate.js` — `isId`/`requireUser`, `passwords.js`, `authService.js`, `clubService.js`, `eventService.js`, `registrationService.js`, `tagService.js`, `draftService.js` — чернова с модел, `draftFallback.js` — резервната чернова); всеки сервиз се прави с `createXService(db)` в `src/app.js`; правилата с време получават `now` отвън
 - Вход с Google: `src/auth/google.js` — единственото място с адресите на Google (authorization code + PKCE, проверка на `iss`/`aud`/`exp`); правилата за свързване са в `authService.signInWithGoogle`. Не е в `src/routes/` заради `checks/ex3.mjs`. Тестовете подават фалшив клиент на `createApp({ google })`.
 - Data: `src/data/` (`db.js`, `migrate.js`, `seed.js`, `users.js`, `sessions.js`, `identities.js`, `clubs.js`, `memberships.js`, `events.js`, `tags.js`, `registrations.js`); `free_seats` се смята в SQL в `events.js`, `events.lockById` (`FOR UPDATE`) е общото заключване за записване и смяна на капацитета
 - Модел: `src/model/geminiClient.js` — единственото място с доставчика; вика се само от `draftService`

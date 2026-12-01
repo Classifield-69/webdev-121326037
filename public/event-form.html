@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ново събитие · Клубни събития</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/event-form.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Към съдържанието</a>
+
+  <header class="site-header">
+    <div class="container">
+      <nav class="nav" aria-label="Основна навигация">
+        <a class="nav__brand" href="/events.html">Клубни събития</a>
+        <ul class="nav__links">
+          <li><a href="/events.html">Събития</a></li>
+          <li><a href="/my.html">Моите записвания</a></li>
+          <li><a href="/clubs.html">Клубове</a></li>
+          <li data-organizer-only hidden><a href="/event-form.html" aria-current="page">Ново събитие</a></li>
+        </ul>
+        <div class="nav__user">
+          <span class="nav__name" data-user-name></span>
+          <button type="button" class="button button--quiet" data-logout hidden>Изход</button>
+        </div>
+        <p class="card__error" role="alert" data-nav-error hidden></p>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container" tabindex="-1">
+    <div class="stack stack--narrow">
+      <div class="page-head">
+        <h1>Ново събитие</h1>
+      </div>
+
+      <div class="saved-row">
+        <p class="status" role="status" aria-live="polite" data-announce></p>
+        <a class="button button--quiet" href="/events.html" data-saved-link hidden>Виж го в списъка със събития</a>
+      </div>
+
+      <section data-view aria-busy="true" aria-label="Форма за събитие">
+        <div data-state="loading">
+          <p class="sr-only">Зареждане на формата…</p>
+          <div class="skeleton skeleton--form" aria-hidden="true"></div>
+        </div>
+
+        <div class="notice" data-state="empty" hidden>
+          <p data-empty-text></p>
+          <a class="button button--quiet" href="/events.html">Към събитията</a>
+        </div>
+
+        <div class="notice notice--error" data-state="error" hidden>
+          <p role="alert" data-error-text></p>
+          <button type="button" class="button" data-retry>Опитай пак</button>
+        </div>
+
+        <div class="stack" data-state="ready" hidden>
+          <!-- Черновата е отделна форма: Enter в полето пита модела, а не записва събитието. -->
+          <section class="panel panel--ai" aria-labelledby="draft-heading">
+            <h2 id="draft-heading">Чернова от едно изречение</h2>
+            <form id="draft-form" class="form" novalidate>
+              <div class="field">
+                <label for="draft-text">Опиши събитието с едно изречение</label>
+                <input class="input" id="draft-text" name="draft_text" type="text" maxlength="300"
+                  aria-describedby="draft-hint draft-error">
+                <p class="field__hint" id="draft-hint">До 300 знака. Към модела Gemini отива само този текст и списъкът с тагове.</p>
+                <p class="field__error" id="draft-error" data-error-for="draft_text" hidden></p>
+              </div>
+              <div class="form__actions">
+                <button type="submit" class="button button--quiet">Предложи чернова</button>
+              </div>
+              <p class="thinking" role="status" aria-live="polite" data-thinking></p>
+            </form>
+
+            <div class="suggestion" data-suggestion hidden>
+              <h3 data-suggestion-title>Предложение от модела</h3>
+              <p class="suggestion__note" data-suggestion-note></p>
+              <dl class="card__meta" data-suggestion-fields></dl>
+              <button type="button" class="button button--quiet" data-apply>Използвай предложението</button>
+            </div>
+          </section>
+
+          <form id="event-form" class="panel form" novalidate>
+            <div class="notice notice--error" data-form-error hidden>
+              <p role="alert" data-error-text></p>
+            </div>
+
+            <div class="field">
+              <label for="club">Клуб</label>
+              <select class="select" id="club" name="club_id" aria-describedby="club-error"></select>
+              <p class="field__error" id="club-error" data-error-for="club_id" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="title">Заглавие</label>
+              <input class="input" id="title" name="title" type="text" maxlength="120" required aria-describedby="title-hint title-error">
+              <p class="field__hint" id="title-hint">До 120 знака.</p>
+              <p class="field__error" id="title-error" data-error-for="title" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="summary">Резюме</label>
+              <textarea class="textarea" id="summary" name="summary" rows="3" maxlength="280" required aria-describedby="summary-hint summary-error"></textarea>
+              <p class="field__hint" id="summary-hint">До 280 знака. Показва се на картата на събитието.</p>
+              <p class="field__error" id="summary-error" data-error-for="summary" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="description">Описание <span class="field__hint">(по желание)</span></label>
+              <textarea class="textarea" id="description" name="description" rows="6" maxlength="5000" aria-describedby="description-error"></textarea>
+              <p class="field__error" id="description-error" data-error-for="description" hidden></p>
+            </div>
+
+            <div class="form__row">
+              <div class="field">
+                <label for="starts-at">Начало</label>
+                <input class="input" id="starts-at" name="starts_at" type="datetime-local" required aria-describedby="starts-at-hint starts-at-error">
+                <p class="field__hint" id="starts-at-hint">Дата и час в твоята часова зона.</p>
+                <p class="field__error" id="starts-at-error" data-error-for="starts_at" hidden></p>
+              </div>
+
+              <div class="field">
+                <label for="place">Място</label>
+                <input class="input" id="place" name="place" type="text" maxlength="200" required aria-describedby="place-error">
+                <p class="field__error" id="place-error" data-error-for="place" hidden></p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="capacity">Брой места</label>
+              <input class="input" id="capacity" name="capacity" type="number" inputmode="numeric" min="1" max="1000" step="1" required
+                aria-describedby="capacity-hint capacity-error">
+              <p class="field__hint" id="capacity-hint">От 1 до 1000.</p>
+              <p class="field__error" id="capacity-error" data-error-for="capacity" hidden></p>
+            </div>
+
+            <fieldset class="checkbox-group" data-field="tags" aria-describedby="tags-hint tags-error">
+              <legend>Тагове</legend>
+              <p class="field__hint" id="tags-hint">Избери до 5.</p>
+              <div class="checkbox-list" data-tag-list></div>
+              <p class="field__error" id="tags-error" data-error-for="tags" hidden></p>
+            </fieldset>
+
+            <div class="form__actions">
+              <button type="submit" class="button">Запази</button>
+              <a class="button button--quiet" href="/events.html">Отказ</a>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <noscript>
+        <p class="notice notice--error">Приложението има нужда от JavaScript. Включи го в браузъра и презареди страницата.</p>
+      </noscript>
+    </div>
+  </main>
+</body>
+</html>

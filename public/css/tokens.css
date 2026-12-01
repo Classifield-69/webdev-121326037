@@ -1,0 +1,94 @@
+/* Дизайн токени: единственото място с цветове, шрифт, отстояния и радиуси (AC-15).
+   Всички други CSS файлове ползват само var(--…). Контрастът се проверява от
+   test/public/contrast.test.js за двете теми; ръчно — с WebAIM Contrast Checker. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Шрифт: системен, с кирилица навсякъде; без заявка към трета страна и без прескачане при зареждане. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-bold: 600;
+
+  /* Скала на шрифта: 14 / 16 / 20 / 24 / 32 px. Основата е 16 px, за да не увеличава iOS при фокус. */
+  --font-size-1: 0.875rem;
+  --font-size-2: 1rem;
+  --font-size-3: 1.25rem;
+  --font-size-4: 1.5rem;
+  --font-size-5: 2rem;
+  --line-height: 1.5;
+  --line-height-tight: 1.25;
+
+  /* Скала на отстоянията: 4 / 8 / 12 / 16 / 24 / 32 / 48 px. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-1: 6px;
+  --radius-2: 12px;
+  --radius-pill: 999px;
+
+  /* Размери */
+  --tap: 2.75rem;            /* 44 px: най-малката цел за докосване */
+  --content-max: 72rem;      /* ширина на съдържанието */
+  --card-min: 18rem;         /* най-тясна карта в мрежата */
+  --card-min-height: 15rem;  /* скелетът пази мястото на картата */
+  --card-compact-height: 9rem;
+  --form-max: 48rem;         /* формите не се разтягат на 1280 px */
+  --form-skeleton-height: 40rem;
+  --field-min: 14rem;
+  --border-width: 1px;
+  --accent-width: 4px;
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --duration: 1.2s;
+
+  /* Цветове — светла тема (контрастът е в коментара: текст/фон). */
+  --color-bg: #f6f5f2;
+  --color-surface: #ffffff;
+  --color-chip-bg: #eceef0;
+  --color-disabled-bg: #e6e7ea;
+  --color-skeleton: #e4e5e8;
+  --color-text: #1f2328;          /* 14.49 на bg */
+  --color-text-muted: #565d66;    /* 6.11 на bg */
+  --color-primary: #0f5c7a;       /* 7.41 на surface */
+  --color-primary-hover: #0b4a63;
+  --color-on-primary: #ffffff;
+  --color-focus: #0f5c7a;
+  --color-border: #7d848e;        /* 3.77 — рамки на полета (WCAG 1.4.11) */
+  --color-border-subtle: #d9dce0; /* декоративна рамка на карта, не носи смисъл */
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-success: #0b6b3a;
+  --color-success-bg: #e7f5ec;
+  --color-ai: #6b3fa0;            /* само за предложенията на модела */
+  --color-ai-bg: #f3eefb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #14161a;
+    --color-surface: #1d2025;
+    --color-chip-bg: #2a2e35;
+    --color-disabled-bg: #2a2e35;
+    --color-skeleton: #2a2e35;
+    --color-text: #eceef1;
+    --color-text-muted: #a8afb9;
+    --color-primary: #6cc4e6;
+    --color-primary-hover: #8fd3ee;
+    --color-on-primary: #0b1a21;
+    --color-focus: #6cc4e6;
+    --color-border: #7b838e;
+    --color-border-subtle: #30343b;
+    --color-danger: #ff8b80;
+    --color-danger-bg: #3a1d1b;
+    --color-success: #6fd39c;
+    --color-success-bg: #15301f;
+    --color-ai: #c4a7f0;
+    --color-ai-bg: #2a2236;
+  }
+}
