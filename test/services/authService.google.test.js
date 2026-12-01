@@ -162,6 +162,14 @@ test('невалиден профил (липсващ sub, лош имейл, nu
   assert.deepEqual(await totals(), before);
 });
 
+test('sub по-дълъг от 255 знака -> validation без запис; точно 255 се приема', async () => {
+  const before = await totals();
+  await rejectsWith(auth.signInWithGoogle(profile({ sub: 'x'.repeat(256) })), 'validation', MSG.badProfile);
+  assert.deepEqual(await totals(), before);
+  const { user } = await auth.signInWithGoogle(profile({ sub: 'y'.repeat(255) }));
+  assert.ok(user.id);
+});
+
 // ---- надпревари (два callback-а едновременно) -------------------------------------
 
 test('надпревара: друг callback със същия sub е записал identity между проверката и INSERT (23505) -> влиза като него', async (t) => {
